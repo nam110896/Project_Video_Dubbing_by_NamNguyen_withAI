@@ -2,10 +2,11 @@
 
 Target repository: https://github.com/nam110896/Project_Video_Dubbing_by_NamNguyen_withAI
 
-The Git history should contain the source, documentation, packaging scripts,
-the small 2.2.25 updater and the original source archive. Large offline
-installers should be attached to a GitHub Release for version v2.2.25.
-Do not commit any Windows user data, credentials, input/output movies,
+The Git history contains source, documentation and packaging scripts.
+Large offline installers must be published in GitHub Releases rather than
+committed to history. Build a new Full Setup only for an explicit release/push
+request. Keep the small update as an optional download.
+Do not commit Windows user data, credentials, input/output movies,
 or the extracted runtime.
 
 Connect GitHub with repository-scoped write access. Check the target branch
@@ -14,20 +15,11 @@ For an existing repository, add the source on an appropriate branch and
 merge through an ordinary pull request if the main branch is protected.
 Do not force-push the repository.
 
-Upload the versioned full setup or the documented baseline installer set
-as release assets, together with the latest small updater, source ZIP
-and SHA256 manifest. GitHub's web interface under Releases → Draft a new
-release can attach the setup files. Use v2.2.25 as the release tag after
-the source is committed.
+Upload the versioned full setup, SHA256 manifest and optionally the
+small updater/source archive as release assets. GitHub's web interface
+under Releases → Draft a new release can attach setup files. Use the tag
+matching the app version after the source is committed.
 
-If assembling the complete setup again, place the original 2.2.3 split
-archive and 2.2.6 update in one folder, install 7-Zip and NSIS build
-tools, and run:
-
-~~~powershell
-py -3.12 packaging/assemble_full.py "D:\VideoDubberBaseline" --seven "C:\Program Files\7-Zip\7z.exe"
-~~~
-
-The script checks the exact baseline asset hashes and writes a new installer
-using the same 2.2.25 source and model files. It requires sufficient free
-disk space and does not touch a user's installed app or personal data.
+Follow [Release workflow](RELEASES.md) to reuse a verified earlier full
+installer for code-only releases. Do not claim a release asset is available
+until the published download is verified.

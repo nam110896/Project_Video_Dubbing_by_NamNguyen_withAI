@@ -23,7 +23,7 @@ def test_clean_ui():
     app=QApplication.instance() or QApplication([])
     w=Window()
     names=[w.tabs.tabText(i) for i in range(w.tabs.count())]
-    assert names==["Video","Đọc chữ","Biên tập","Giọng AI","Trộn âm","Xuất","AI Translation Lab","Video Merger","Cài đặt","Thử giọng","Drive Connection","Cắt video","Property"]
+    assert names==["Video","Đọc chữ","Biên tập","Giọng AI","Trộn âm","Xuất","AI Translation Lab","Video Merger","Cài đặt","Thử giọng","Drive Connection","Cắt video","Property","Đọc sách"]
     assert w.audition.kind.count()==3
     for name in FOREIGN:
         w.ocr.engine.setCurrentText(name)
@@ -76,6 +76,7 @@ def test_process_english_real_ocr(tmp_path, monkeypatch):
     w.video=v
     w.importer.set_roi((.05,.75,.95,.99),True)
     w.ocr.engine.setCurrentText("Anh")
+    w.ocr.language_translator.setCurrentText(builtin_qwen.NAME)
     w.ocr.conf.setValue(.3)
     w.options.checks["render"].setChecked(False)
     w.options.checks["second"].setChecked(False)

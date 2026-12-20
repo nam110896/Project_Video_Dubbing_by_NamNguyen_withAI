@@ -12,9 +12,12 @@ def export(video, rows, paths, opt, output, name, job, kind="mp4", project=None)
     quick = kind=="mp4" and opt.get("quick_mp4",False)
     if quick:
         # A per-export snapshot keeps the user's normal mix intact.
-        opt = dict(opt, mode=1, voice=1.0, original=0.5, dialog=1.0, music=1.0,
-                   normalize=False, fade=0, loud=False, quality=0)
-        job.report(0,"MP4 nhanh • Âm gốc 50% + Lồng tiếng 100%")
+        from .quick24 import original_percent
+
+        percent = original_percent(opt)
+        opt = dict(opt, mode=1, voice=1.0, original=percent / 100, dialog=1.0, music=1.0,
+                   normalize=False, fade=0, loud=False, quality=0, quick_original_pct=percent)
+        job.report(0, f"MP4 nhanh • Âm gốc {percent}% + Lồng tiếng 100%")
     name = check_name(name, kind)
     from .finishing import extended_video
 

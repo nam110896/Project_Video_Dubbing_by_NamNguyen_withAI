@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 from config.settings import DATA, digest
 from .ocr_engine import OCR, FOREIGN
-from .precision import DEEP, verify
+from .precision import DEEP, verify, EN_DEEP, verify_english
 from .subtitle_manager import save, srt
 from .subtitle_processor import cue
 
@@ -204,16 +204,16 @@ def scan(
                             rows.append(cue(at, min(now + 1 / fps, dur), text, score))
                     elif text and rows:
                         rows[-1]["end"] = round(min(now + 1 / fps, dur), 3)
-                        if merit(cue(now, now + 1 / fps, text, score)) > merit(
+                        if (score > rows[-1]["confidence"] if foreign else merit(cue(now, now + 1 / fps, text, score)) > merit(
                             dict(rows[-1], start=now, end=now + 1 / fps)
-                        ):
+                        )):
                             rows[-1].update(text=text, original=text, confidence=score)
                     prev = current
                     i += 1
                     buf.clear()
                     if i % max(1, round(fps * 15)) == 0:
                         checkpoint()
-                        guard(job,min(1,i/fps/length)*(0.65 if backend==DEEP else 1))
+                        guard(job,min(1,i/fps/length)*(0.65 if backend in (DEEP,EN_DEEP) else 1))
                     if (
                         hasattr(job, "preview")
                         and time.monotonic() - last_preview > 0.4
@@ -221,7 +221,7 @@ def scan(
                         job.preview(img, now, text)
                         last_preview = time.monotonic()
                     job.report(
-                        min(1, i / fps / length) * (0.65 if backend == DEEP else 1),
+                        min(1, i / fps / length) * (0.65 if backend in (DEEP,EN_DEEP) else 1),
                         f"OCR • {len(rows)} dòng • Bỏ qua {screen.hits} hình giống nhau",
                     )
         finally:
@@ -229,11 +229,11 @@ def scan(
     from .transcript_cleanup import symbol_noise
 
     checked = (
-        verify(rows, video, roi, screen.engine, threshold, job)
-        if backend == DEEP
+        (verify_english if backend==EN_DEEP else verify)(rows, video, roi, screen.engine, threshold, job)
+        if backend in (DEEP,EN_DEEP)
         else rows
     )
-    if backend == DEEP:
+    if backend in (DEEP,EN_DEEP):
         job.report(1, "Hoàn tất đối chiếu khung hình")
     filtered = [r for r in checked if not symbol_noise(r["text"])]
     if filter_noise and not chinese:

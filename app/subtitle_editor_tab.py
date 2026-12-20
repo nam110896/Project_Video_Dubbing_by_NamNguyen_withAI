@@ -230,6 +230,7 @@ class Editor(Page):
             from core.chinese import LANGS
 
             lang = self.m.ocr.engine.currentText()
+            if lang in ("Anh","Anh • Đa khung"):language="Anh"
             if lang in LANGS:
                 language = lang
         open_translation(self, language)

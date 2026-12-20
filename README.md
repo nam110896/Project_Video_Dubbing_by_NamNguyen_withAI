@@ -1,14 +1,18 @@
 # Video Dubber Pro — Vietnamese Subtitle AI Dubber
 
 **Project owner:** Nam Nguyen  
-**Version:** 2.2.25  
+**Version (source):** 2.2.30<br>
 **Platform:** Windows 10/11, 64-bit  
-**Interface:** Vietnamese
+**Interface:** Vietnamese and English
 
 A desktop application for reading subtitles from video, editing and translating text,
 synthesizing Vietnamese narration, synchronizing speech, and exporting dubbed MP4.
 
 ## 1. Features
+
+- 2.2.30 adds audiobook filtering, a shared pronunciation dictionary, TXT export with missing pronunciations, English voice checks and pause/resume controls. See the [2.2.30 audiobook guide](README_2.2.30.md).
+
+- 2.2.28 adds English multi-frame OCR, bilingual audiobook processing, optional direct Google Drive delivery via rclone, and light/dark Vietnamese and English UI. See README_2.2.28.md.
 
 - Local OCR with selectable subtitle region, configurable scan frequency, subtitle cleanup, and SRT/TXT import/export.
 - AI Translation Lab for comparing models, and editing and translating subtitles.
@@ -17,6 +21,7 @@ synthesizing Vietnamese narration, synchronizing speech, and exporting dubbed MP
 - Recoverable project state, interruption handling, speech cache and resume.
 - Quick and normal MP4 export, audio mixing, video trimming and merger.
 - Google Drive for desktop delivery, per-machine Property diagnostics and Auto Optimize.
+- Đọc sách: paste/import Vietnamese text, divide into at most 15 whitespace-delimited words per segment, synthesize, resume and export MP3/WAV without opening a video.
 
 ## 2. Download & install (Windows 10/11, 64-bit)
 
@@ -29,14 +34,15 @@ synthesizing Vietnamese narration, synchronizing speech, and exporting dubbed MP
 Full Setup includes the application, Windows runtime, FFmpeg and the bundled
 offline OCR and voice models. No previous version, Python or terminal is needed.
 
-**Availability:** Full Setup 2.2.25 has been built but has not yet been uploaded
-to GitHub Releases. Until the asset is published, obtain the standalone
-installer from the project owner. The small Update EXE is not a fresh installer.
+**Availability:** The 2.2.30 source is available here. Until a Windows installer
+appears under Release assets, obtain Full Setup from the project owner.
+The small Update EXE requires an existing installation. See the
+[Windows installation guide](docs/INSTALL_WINDOWS.md).
 
 ### Existing installation — optional small update
 
-For an existing 2.2.6–2.2.24 installation, save your project, close the app,
-and run [Update 2.2.25](releases/v2.2.25/VietnameseSubtitleAIDubberPro_Update_2.2.25.exe).
+For an existing 2.2.6–2.2.29 installation, save your project, close the app,
+and run Update 2.2.30 from the project owner (or the release once published).
 You may also install Full Setup over an existing installation after closing
 the app. Verify the version after installation.
 
@@ -60,12 +66,12 @@ Reserve disk space for the source, intermediate speech, and final MP4.
 3. **Biên tập.** Sửa câu, vai đọc và mốc thời gian. Dùng **Thanh lọc** để giảm dòng trùng, lỗi OCR và chữ rác. Kiểm tra nội dung và dịch sang tiếng Việt khi cần.
 4. **Giọng AI.** Chọn VieNeu-TTS hoặc Piper để đọc offline nếu đã cài mô hình. Thử giọng, chọn tốc độ, mức song song. Bấm Tạo giọng AI.
 5. **Trộn âm.** Chỉnh âm gốc, giọng Việt, thoại, nhạc/nền và nghe thử khi dùng chế độ Bình thường.
-6. **Xuất.** Chọn thư mục đầu ra, tên phim và chế độ MP4. **Nhanh** dùng âm gốc 50% + lồng tiếng 100%, giữ hình khi tương thích. **Bình thường** dùng thông số trộn đã cài. Bấm Xuất MP4 và kiểm tra kết quả.
+6. **Xuất.** Chọn thư mục đầu ra, tên phim và chế độ MP4. **Nhanh** cho phép chỉnh âm gốc 0–100% (mặc định 50%), giọng lồng tiếng luôn 100%, giữ hình khi tương thích. **Bình thường** dùng thông số trộn đã cài. Bấm Xuất MP4 và kiểm tra kết quả.
 
 ### Auto Process
 
 Trong **Cài đặt**, chọn các bước OCR, dịch, TTS, tạo giọng và xuất MP4.
-Chọn chế độ Nhanh hoặc Bình thường, sau đó bắt đầu Auto Process ở tab
+Chọn chế độ Nhanh hoặc Bình thường; khi chọn Nhanh, chỉnh Âm gốc (ví dụ 30%). Tab Xuất đồng bộ ngay. Bấm Lưu hoặc Đặt làm mặc định, sau đó bắt đầu Auto Process ở tab
 Đọc chữ. Khi không bật bước tạo giọng và xuất, quy trình dừng ở Biên tập.
 
 ### Lưu và tiếp tục project
@@ -73,7 +79,7 @@ Chọn chế độ Nhanh hoặc Bình thường, sau đó bắt đầu Auto Proc
 - Bấm **Tạm dừng** và chờ lưu xong. Khi dừng hoặc gặp lỗi, chọn lượt đã lưu rồi bấm **Tiếp tục**. Hủy bỏ lượt đang chọn.
 - Dự án tự lưu theo video ở %LOCALAPPDATA%\VietDubPro\Studio21\Projects\project-<tên phim>. Mở lại video cũ để chuyển trạng thái cũ sang thư mục mới. Lần sau mở qua **Mở thư mục dự án** hoặc danh sách trong Cài đặt.
 - Dự án tự lưu tham chiếu vị trí video nguồn. Để chuyển máy, dùng **Tạo thư mục dự án** tạo project portable, sao chép toàn bộ Media, State, Voices và Output, mở ở máy mới rồi chọn Tiếp tục. Cài cùng mô hình và thiết lập đăng nhập riêng trên từng máy.
-- Quick export tự lưu từng đoạn AAC khoảng 5 phút để dùng lại. Khi tiếp tục, app có thể dựng lại bản đọc và ghép lại file cuối. Thay giọng hoặc cấu hình sẽ tạo cache riêng.
+- Quick export tự lưu từng đoạn AAC khoảng 5 phút để dùng lại. Khi tiếp tục, app có thể dựng lại bản đọc và ghép lại file cuối. Thay giọng hoặc cấu hình sẽ tạo cache riêng. Mỗi mức âm gốc có checkpoint AAC riêng; chuyển về 50% vẫn dùng lại cache cũ nếu khớp.
 
 ### Google Drive
 
@@ -95,7 +101,7 @@ xóa thư mục Projects nếu còn dự án cần tiếp tục.
 
 Install Git and Python 3.12 64-bit. The source needs the matching
 model files and FFmpeg executables from a supported installed app
-(prefer 2.2.25). The runtime preparation script only copies bundled resources,
+(prefer 2.2.25 or later). The runtime preparation script only copies bundled resources,
 never the user's VietDubPro data folder.
 
 ~~~powershell
@@ -122,21 +128,17 @@ Qt's offscreen platform; Windows is the intended desktop platform.
 
 ~~~powershell
 $env:QT_QPA_PLATFORM = "offscreen"
-.\.venv\Scripts\python.exe -m pytest -q tests/test_projects25.py tests/test_fast22.py tests/test_quick24.py
+.\.venv\Scripts\python.exe -m pytest -q tests/test_quick26.py tests/test_fast22.py tests/test_quick24.py tests/test_projects25.py
 ~~~
 
 Additional tests cover OCR, TTS, translation, resume, portable projects,
 and cleanup. Tests using real models need the corresponding files.
-Version 2.2.25 passed 42 automated tests in the Linux/Qt environment;
-one manual cleanup UI test did not finish. The assembled full installer was extracted again and all 3,186 application
-payload files matched the staged runtime. Native Windows launch and
-installation still require smoke testing on a Windows PC.
+Version 2.2.27 adds a settings-faithful Auto Process and independent audiobook projects. See the release notes for test scope. Native Windows launch and installation still require smoke testing.
 
-To build the current small updater, install NSIS and run
-makensis packaging/Update_2.2.25.nsi. The older PyInstaller/Inno Setup
-scripts are retained for reference and have not been validated as a clean
-2.2.25 build. Use packaging/assemble_full.py to assemble the full setup from
-the checksum-verified baseline assets. See [Windows installation](docs/INSTALL_WINDOWS.md).
+Build the small updater with NSIS: `makensis packaging/Update_2.2.30.nsi`.
+Build a standalone Full Setup only when explicitly preparing a release;
+see [Release workflow](docs/RELEASES.md). The older build scripts are retained
+for reference and have not been validated as a clean 2.2.30 build.
 
 ## 6. Repository layout
 
@@ -149,7 +151,7 @@ the checksum-verified baseline assets. See [Windows installation](docs/INSTALL_W
 | models/ | Model documentation; weights provided by installer |
 | tests/ | Regression and integration tests |
 | packaging/ | Windows installer scripts |
-| releases/v2.2.25/ | Current small updater and original source ZIP |
+| releases/ | Previously published small updater and source archive |
 | docs/, scripts/ | Installation guides and development utilities |
 
 ## 7. Privacy and third-party components
@@ -162,4 +164,4 @@ respective services. Third-party software and models retain their own
 licenses and notices. This README does not declare a new project-wide
 open-source license.
 
-For changes by version, see README_2.2.25.md and earlier README files.
+For changes by version, see README_2.2.30.md, README_2.2.29.md, README_2.2.28.md, README_2.2.27.md, README_2.2.26.md, README_2.2.25.md and earlier README files.

@@ -50,7 +50,7 @@ def run(tasks, job, stats, allowed, retry_keys):
             local.engine.speak(text,opts,tmp)
             if not valid(tmp):
                 raise ValueError("Không có âm thanh")
-            job.check()
+            # Commit a complete WAV even if pause arrived during synthesis.
             tmp.replace(p)
             return len(text)
         finally:
@@ -98,10 +98,10 @@ def run(tasks, job, stats, allowed, retry_keys):
                 except Exception as exc:
                     failures+=1
                     stats["failed"]+=1
-                    first=first or f"Dòng {i} • {reason(exc)}"
+                    first=first or f"dòng {i} • {reason(exc)}"
                     if retry_keys is not None:
                         retry_keys.add(p)
-                    if failures==done+1 and failures>=workers:
+                    if workers==1 or (failures==done+1 and failures>=workers):
                         raise ValueError(f"{backend} • {first}. Đã giữ các câu đã tạo.") from None
                 done+=1
                 job.report(done/total,f"{backend} • {workers} luồng • {done}/{total} câu mới")

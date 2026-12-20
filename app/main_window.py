@@ -66,7 +66,7 @@ class Window(QMainWindow):
         self.download_ai = btn("Tải AI", lambda: open_setup(self, True))
         self.install_ai = btn("Cài AI", lambda: open_setup(self, False))
         self.generated_files = {}
-        self.setWindowTitle(TITLE + "  •  2.2.25")
+        self.setWindowTitle(TITLE + "  •  2.2.30")
         self.resize(1330, 805)
         self.setAcceptDrops(True)
         self.worker = self.video = None
@@ -139,7 +139,12 @@ class Window(QMainWindow):
         row(layout, self.status, self.details, self.clock)
         self.stop.hide()
         process15.install(self)
-        row(layout, self.bar, self.queue, self.resume_button, self.stop, self.discard_button)
+        self.book_retry=btn("Tiếp tục đọc",lambda:self.book.start(),True)
+        self.book_cancel=btn("Hủy lượt đọc",lambda:self.book.cancel_active())
+        self.book_cancel.setObjectName("wipe")
+        self.book_retry.hide()
+        self.book_cancel.hide()
+        row(layout, self.bar, self.queue, self.resume_button, self.stop, self.discard_button,self.book_retry,self.book_cancel)
         import sys
 
         from . import defaults
@@ -152,9 +157,18 @@ class Window(QMainWindow):
         project16.install(self)
         from . import property_tab
         property_tab.install(self)
+        from . import book_tab, auto27
+        book_tab.install(self)
+        auto27.install(self)
         self.workspace.factory = self.workspace.snapshot()
         defaults.restore(self)
         self.workspace.start()
+        self.book.initialize()
+        from .appearance28 import Appearance
+        from .dictionary30 import Wheel
+        self.appearance=Appearance(self)
+        self.wheel_guard=Wheel(self)
+        QApplication.instance().installEventFilter(self.wheel_guard)
         process15.refresh(self)
         if "--setup-ai" in sys.argv or "--setup-qwen" in sys.argv:
             QTimer.singleShot(200, self.editor.local_ai)
@@ -264,7 +278,7 @@ class Window(QMainWindow):
             self.output.name.setText(Path(v["path"]).stem)
             self.output.last = None
             self.output.fast.setChecked((data or {}).get("fast_export", False))
-            self.output.mp4_mode.setCurrentIndex(int(bool((data or {}).get("quick_mp4",False))))
+            self.output.restore_mp4_mode(data or {})
             self.importer.set_roi((0, 0.75, 1, 1), False)
             self.editor.names = (data or {}).get("glossary", "")
             self.editor.fill([])
@@ -327,6 +341,7 @@ class Window(QMainWindow):
             tts=self.studio.cfg(),
             mix=self.mixer.cfg(),
             fast_export=self.output.fast.isChecked(), quick_mp4=self.output.mp4_mode.currentIndex()==1,
+            quick_original_pct=self.output.quick_original_pct.value(),
             delogo=self.output.delogo.isChecked(),
             quality=self.output.quality.currentIndex(),
         )
@@ -403,6 +418,7 @@ class Window(QMainWindow):
         self.timer.start(1000)
         self.done = done
         self.worker = worker
+        self.book.bottom()
         worker.job.legacy_scan=stage=="ocr" and not self.restarting
         self.worker.job.vietcheck = self.editor.vietcheck.isChecked()
         self.worker.job.review_batch = int(self.editor.batch.currentText())
@@ -474,6 +490,7 @@ class Window(QMainWindow):
         self.pending_voice=None
         discarded=self.discarding
         process15.finish(self,w)
+        if getattr(w,"cancel_book",False) and w.error:discarded=True
         if w.error and not discarded:
             brief,self.issue = feedback14.report(
                 w.error,w.step or getattr(w.job,"phase",""),w.fraction,
@@ -488,6 +505,12 @@ class Window(QMainWindow):
             if not pending:
                 self.issue+="\nĐã lưu lượt xử lý • bấm Tiếp tục"
                 self.status.setText(self.status.text()+"\nĐã lưu lượt xử lý • bấm Tiếp tục")
+        self.book.bottom()
+        if getattr(w, "book_page", None):
+            w.book_page.job_finished(w)
+            if w.error and not discarded:
+                self.issue += "\nĐã giữ âm thanh đọc sách • Mở tab Đọc sách và bấm Tiếp tục."
+                self.status.setText(self.status.text()+" • Đã giữ tiến độ sách")
         if self.lab.doc and self.lab.isVisible():
             self.lab.refresh()
         if self.closing:
@@ -519,6 +542,10 @@ class Window(QMainWindow):
             self.stop.setEnabled(False)
 
     def closeEvent(self, event):
+        if hasattr(self, "book") and not self.book.flush() and not self.ask(
+            "Chưa lưu được sách. Đóng ứng dụng?"):
+            event.ignore()
+            return
         if not self.workspace.flush(True) and not self.ask(
             "Chưa lưu được thay đổi. Đóng ứng dụng?"
         ):
@@ -542,6 +569,7 @@ class Window(QMainWindow):
             self.player.shutdown()
             self.tmp.cleanup()
             if self.project_lock:self.project_lock.unlock()
+            if hasattr(self,"book"):self.book.release()
             event.accept()
 
     def quote(self, single=False, prepared=None):
@@ -573,7 +601,7 @@ class Window(QMainWindow):
         self.listen.setSource(QUrl.fromLocalFile(str(path)))
         self.listen.play()
 
-    def generate(self, single, force=False, *, direct_mp4=False, prepared=None, auto_voice=False):
+    def generate(self, single, force=False, *, direct_mp4=False, prepared=None, auto_voice=False, delivery=None):
         rows, cfg, tasks, q = self.quote(single,prepared)
         start = time.monotonic()
         if not single:
@@ -643,7 +671,7 @@ class Window(QMainWindow):
                 fitted, path, track = result
                 self.show_timing(rows, fitted)
                 self.output.last = path.parent
-                self.cloud.complete(path, auto_voice)
+                self.cloud.complete(path, auto_voice, delivery=delivery)
             elif single:
                 self.play(result[0])
             else:
@@ -651,7 +679,8 @@ class Window(QMainWindow):
                 self.tabs.setCurrentIndex(4)
 
         if not single:
-            resume13.start(self, rows,cfg,tasks,"auto_voice" if auto_voice else "mp4" if direct_mp4 else "voice")
+            resume13.start(self, rows,cfg,tasks,"auto_voice" if auto_voice else "mp4" if direct_mp4 else "voice",
+                           args={"delivery": delivery} if delivery is not None else None)
         self.run(action, done)
 
     def report_settings(self, mode, start):
@@ -669,6 +698,7 @@ class Window(QMainWindow):
             overlap=cfg["overlap"],
             extend=self.editor.extend.isChecked(),
             fast_export=self.output.fast.isChecked(), quick_mp4=self.output.mp4_mode.currentIndex()==1,
+            quick_original_pct=self.output.quick_original_pct.value(),
             delogo=self.output.delogo.isChecked(),
             quality=[0, 18, 23][self.output.quality.currentIndex()],
         )
@@ -738,17 +768,16 @@ class Window(QMainWindow):
         start = time.monotonic()
         from core import local_review as ai, builtin_qwen as q, ai_inventory as inv
         from core.context_review import parse_names
-        from .ai_manager import settings
         from core.video_exporter import check_name
         from core.subtitle_detector import scan
-        from core.adaptive import AUTO
         from core.ocr_engine import FOREIGN
-        from core.precision import DEEP
         from core.finishing import filter_dialogue
 
         if self.worker:
             return
         v = self.require()
+        if not self.restarting and [w.value() for w in self.options.rect] != self.options.initial:
+            self.options.apply_roi()
         roi = self.importer.selected_roi()
         span = self.ocr.read_span()
         backend = self.ocr.engine.currentText()
@@ -758,16 +787,14 @@ class Window(QMainWindow):
         foreign = backend in FOREIGN
         rate = frequency(self.ocr.fps.currentText())
         rate_label = self.ocr.rate_label()
-        if backend == DEEP:
-            backend = AUTO
         threshold = self.ocr.conf.value()
         previous = self.editor.rows() if self.editor.table.rowCount() else []
         if previous and not self.restarting and not self.ask(
             "Quét lại video và thay bảng hiện tại bằng kết quả Auto Process?"
         ):
             return
-        self.ocr.engine.setCurrentText(backend)
-        # Respect the current project mix, including Advanced MDX.
+        # Read the exact selected engine, including multi-frame OCR.
+        # Do not mutate the user's settings when starting a job.
         cfg = self.studio.cfg()
         secret = self.studio.secret()
         opts = self.timing_options(cfg)
@@ -776,8 +803,16 @@ class Window(QMainWindow):
             raise ValueError("Chọn thư mục xuất hợp lệ.")
         name = check_name(self.output.name.text().strip(), "mp4")
         names = parse_names(self.editor.names)
-        preferred = settings().value("Preferred", "")
+        preferred = self.deep_model.currentText().strip().removeprefix("Ollama/")
         steps = self.options.state()
+        from .workspace import read
+        saved_args = read(self.restarting, {}).get("args", {}) if self.restarting else {}
+        # Old pending jobs were scanned with these flags off. Keep their keys
+        # compatible; new runs respect the user's OCR checkboxes.
+        scan_flags = saved_args.get("scan_flags", dict(dedupe=False, filter_noise=False)) if self.restarting else dict(
+            dedupe=self.ocr.merge.isChecked(), filter_noise=self.ocr.noise.isChecked())
+        delivery = saved_args.get("delivery", self.cloud.delivery(True))
+        self.ocr.show_rate()
         if steps["render"] and not self.options.allow(cfg):
             return
         cloud = cfg["backend"] in ("Azure", "Google")
@@ -785,29 +820,21 @@ class Window(QMainWindow):
             raise ValueError("Nhập đơn giá trong Giọng AI hoặc chọn Piper miễn phí.")
 
         from core import offline_nmt as nmt
-        info = dict(mode="Auto Process",start=start,rate=rate_label,source=backend if foreign else "Việt")
-        voice_dir=self.workspace.voice_dir()
-        foreign_nmt = foreign and self.ocr.language_translator.currentText() == nmt.NAME
+        info = dict(mode="Auto Process", start=start, rate=rate_label, source=backend)
+        voice_dir = self.workspace.voice_dir()
+        translator = self.ocr.language_translator.currentText()
+        model = translator if foreign else preferred if steps["ai"] else None
+        polish_model = preferred if steps.get("polish") else None
+        from .auto27 import require_model, describe
+        summary = describe(self, delivery)
+
         def review(j):
-            model = None
-            if foreign_nmt:
-                model = nmt.NAME
-            elif steps["ai"] or foreign:
-                model = preferred
-                if model not in ai.MODELS or (model == q.NAME and not q.ready()):
-                    if q.ready():
-                        model = q.NAME
-                    else:
-                        inv.storage.ensure(j)
-                        found = inv.tags() or {}
-                        model = next((m for m in ai.MODELS if m in found), None)
-                if not model:
-                    raise ValueError(
-                        "Chưa có Qwen3. Chọn Tải AI rồi Cài AI hoặc mở Ollama có Qwen3."
-                    )
-                if model != q.NAME:
-                    inv.storage.ensure(j)
-                    j.ollama_revision = (inv.tags() or {}).get(model)
+            j.report(0, summary)
+            for selected in dict.fromkeys([model, polish_model]):
+                if selected and selected != nmt.NAME:
+                    require_model(selected, j, ai, q, inv)
+            if model and model not in (nmt.NAME, q.NAME):
+                j.ollama_revision = (inv.tags() or {}).get(model)
             report = j.report
             try:
                 j.report = lambda f, msg: report(
@@ -821,8 +848,8 @@ class Window(QMainWindow):
                     threshold,
                     j,
                     True,
-                    dedupe=False,
-                    filter_noise=False,
+                    dedupe=scan_flags["dedupe"],
+                    filter_noise=scan_flags["filter_noise"],
                     span=span,
                 )
                 j.check()
@@ -850,7 +877,7 @@ class Window(QMainWindow):
                 if foreign:
                     from core.translate import translate
 
-                    groups = translate(filtered, backend, model, "", j)
+                    groups = translate(filtered, "Anh" if backend=="Anh • Đa khung" else backend, model, "", j)
                     missing = [
                         str(i)
                         for i, (_, b) in enumerate(groups, 1)
@@ -877,7 +904,7 @@ class Window(QMainWindow):
             checked = [b for _, b in groups if b and not marker(b["text"])]
             info["review"] = ("Dịch • " if foreign else "Duyệt • ") + model if steps["ai"] or foreign else "Tắt"
             if steps.get("polish") and checked:
-                checked, used = ai.polish(checked, j, model)
+                checked, used = ai.polish(checked, j, polish_model)
                 info["review"] += " + Việt → Việt • " + used
             accepted = [
                 dict(b, status="approved")
@@ -919,7 +946,7 @@ class Window(QMainWindow):
                     f"{cfg['backend']} • {cost['chars']} ký tự mới • Ước tính {cost['usd']:.6f} USD.\nGửi lời thoại đã duyệt để tạo giọng tính phí và xuất MP4?"
                 )
             ):
-                resume13.start(self,accepted,cfg,tasks,"auto_voice")
+                resume13.start(self,accepted,cfg,tasks,"auto_voice",args={"delivery": delivery})
                 self.pending_voice=None
                 return
 
@@ -959,12 +986,12 @@ class Window(QMainWindow):
                 self.editor.undo_button.setEnabled(True)
                 self.output.last = path.parent
                 self.status.setText(f"Hoàn tất • {path.name} • {track.name}")
-                self.cloud.complete(path,True)
+                self.cloud.complete(path, True, delivery=delivery)
 
-            resume13.start(self,accepted,cfg,tasks,"auto_voice")
+            resume13.start(self,accepted,cfg,tasks,"auto_voice",args={"delivery": delivery})
             self.run(render, finished)
 
-        self.run(review, reviewed,stage="auto")
+        self.run(review, reviewed, stage="auto", args={"scan_flags":scan_flags, "delivery":delivery})
 
     def export(self, kind):
         track = self.output.tracks.currentData() if kind == "mp4" else None
@@ -972,6 +999,7 @@ class Window(QMainWindow):
             v, rows = self.require(), self.editor.rows()
             validate(rows, v["duration"])
             opts = dict(self.mixer.cfg(), track=track, fast_export=self.output.fast.isChecked(), quick_mp4=self.output.mp4_mode.currentIndex()==1,
+                        quick_original_pct=self.output.quick_original_pct.value(),
                         delogo=self.output.delogo.isChecked(), quality=[0,18,23][self.output.quality.currentIndex()])
         else:
             v, rows, paths, opts = self.ready()

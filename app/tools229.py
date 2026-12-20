@@ -144,6 +144,17 @@ class Cloud(Page):
                 "Nếu chỉ dùng trình duyệt, mở link rồi kéo MP4 vào cửa sổ Drive. Để tải tự động, thiết lập thư mục đồng bộ bên dưới."
             )
         )
+        title(self.box,"Gửi MP4 tới thư mục trên web")
+        self.mp4=QLineEdit()
+        self.mp4.setReadOnly(True)
+        self.mp4.setPlaceholderText("Chọn file MP4 trên máy")
+        row(self.box,self.mp4,btn("Chọn MP4",self.choose_mp4),btn("Mở Drive và chọn file",self.browser_upload,True),btn("Upload • rclone",lambda:self.direct("upload")))
+        self.tool_note=label("")
+        self.box.addWidget(self.tool_note)
+        self.tool_status()
+        row(self.box,btn("Tải rclone",lambda:self.launch("https://rclone.org/downloads/")),btn("Chọn rclone.exe",self.select_tool),
+            btn("Đăng nhập Google",lambda:self.direct("login")),btn("Kiểm tra link",lambda:self.direct("check")))
+        self.box.addWidget(label("Tải trực tiếp dùng rclone với quyền Drive. Auto Process dùng thư mục đồng bộ bên dưới."))
         title(self.box, "Thư mục nhận MP4  •  Google Drive cho máy tính")
         self.dest = QLineEdit(self.pref.value("folder", ""))
         self.dest.setPlaceholderText(
@@ -254,6 +265,10 @@ class Cloud(Page):
             self.dest.clear()
             self.link.clear()
             self.pref.remove("web")
+            self.pref.remove("tool28")
+            (google.DATA/"Drive28"/"rclone.conf").unlink(missing_ok=True)
+            (google.DATA/"Drive28"/"rclone.conf.old").unlink(missing_ok=True)
+            self.tool_status()
             self.note.setText("Đã quên vị trí.")
 
     def login(self):
@@ -307,6 +322,80 @@ class Cloud(Page):
 
         self.m.run(lambda j: google.verify(value), done)
 
+    def choose_mp4(self):
+        path=QFileDialog.getOpenFileName(self,"Chọn MP4",self.m.output.path.text(),"MP4 (*.mp4)")[0]
+        if path:self.mp4.setText(path)
+
+    def tool_status(self):
+        from core import link28
+        path=self.pref.value("tool28","")
+        if not link28.ready(path):
+            self.tool_note.setText("Chưa chọn rclone.exe • Có thể dùng trình duyệt.")
+        elif not (google.DATA/"Drive28"/"rclone.conf").is_file():
+            self.tool_note.setText("rclone • Chưa có phiên đăng nhập")
+        else:self.tool_note.setText("rclone • Có cấu hình trên máy. Bấm Kiểm tra link để xác minh.")
+
+    def reveal(self,src):
+        import os,subprocess
+        if os.name=="nt":
+            explorer=Path(os.environ.get("SystemRoot",r"C:\Windows"))/"explorer.exe"
+            try:
+                subprocess.Popen([str(explorer),"/select,",os.path.normpath(str(src))])
+                return
+            except OSError:pass
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(src.parent))):
+            raise ValueError("Mở thư mục chứa MP4 trên máy rồi kéo tệp vào Drive.")
+
+    def browser_upload(self):
+        from core import link28
+        if not self.mp4.text():
+            self.choose_mp4()
+            if not self.mp4.text():return
+        link,src=link28.browser_target(self.link.text(),self.mp4.text())
+        if not QDesktopServices.openUrl(QUrl(link)):
+            raise ValueError("Không mở được trình duyệt. Mở link Drive thủ công.")
+        self.pref.setValue("web",link)
+        self.reveal(src)
+        self.note.setText("Chưa tải lên • Kéo MP4 từ Explorer vào Drive. Kiểm tra tài khoản và tệp trùng tên trước khi gửi.")
+        self.m.status.setText(self.note.text())
+
+    def select_tool(self):
+        path=QFileDialog.getOpenFileName(self,"Chọn rclone.exe","","rclone.exe")[0]
+        if path and Path(path).name.lower()=="rclone.exe" and self.m.ask("Chỉ dùng rclone.exe từ nguồn chính thức. Cho phép chạy "+path+"?"):
+            self.pref.setValue("tool28",path)
+            self.tool_status()
+            self.note.setText(path)
+
+    def direct(self,action):
+        from core import link28
+        exe=self.pref.value("tool28","")
+        link=self.link.text().strip()
+        path=self.mp4.text()
+        if not link28.ready(exe):
+            self.tool_status()
+            if action=="upload" and self.m.ask("Chưa chọn rclone.exe. Mở Drive và chọn file để kéo thả thủ công?"):
+                self.browser_upload()
+            else:self.select_tool()
+            return
+        if action=="login":
+            if not self.m.ask("rclone yêu cầu quyền toàn bộ Drive để ghi thư mục có sẵn. Đăng nhập bằng trình duyệt?"):return
+            def connected(msg):
+                self.tool_status()
+                self.note.setText(msg)
+            self.m.run(lambda j:link28.login(exe,j),connected,no_retry=True)
+            return
+        fid=link28.folder_id(link)
+        if action=="upload":
+            if not path:raise ValueError("Chọn MP4 trước.")
+            if not (google.DATA/"Drive28"/"rclone.conf").is_file():
+                if self.m.ask("Chưa kết nối rclone. Mở Drive và chọn file để kéo thả thủ công?"):self.browser_upload()
+                return
+            if not self.m.ask("Upload "+path+" → Google Drive "+fid+"?"):return
+        def done(msg):
+            self.pref.setValue("web",link)
+            self.note.setText(msg)
+        self.m.run(lambda j:link28.check(exe,link,j) if action=="check" else link28.upload(exe,link,path,j),done,no_retry=True)
+
     def pick(self):
         dest = self.saved()
         expected = self.pref.value("identity", "")
@@ -326,11 +415,16 @@ class Cloud(Page):
         if self.m.ask("Chép lại "+str(file)+" vào "+dest+"?"):
             self.m.run(lambda j:google.deliver(file,dest,expected,j),self.note.setText,stage="drive",args=dict(file=file))
 
-    def complete(self, path, auto=False):
+    def delivery(self, auto=False):
+        return dict(upload=(self.auto if auto else self.manual).isChecked(),
+                    clean=self.clean.isChecked())
+
+    def complete(self, path, auto=False, delivery=None):
         m = self.m
         path = Path(path)
-        upload = (self.auto if auto else self.manual).isChecked()
-        clean = self.clean.isChecked()
+        flags = self.delivery(auto) if delivery is None else delivery
+        upload = flags["upload"]
+        clean = flags["clean"]
         items = m.generated_files.copy()
         old = None
         if clean:
@@ -472,13 +566,13 @@ def install(m):
         lambda i: m.player.setVisible(i not in (6, 7, 8, 9, 10))
     )
     m.tabs.tabBar().setExpanding(False)
-    nav = combo([m.tabs.tabText(i) for i in range(m.tabs.count())])
+    m.navigation = nav = combo([m.tabs.tabText(i) for i in range(m.tabs.count())])
     nav.setToolTip("Đi nhanh đến công cụ")
     nav.currentIndexChanged.connect(m.tabs.setCurrentIndex)
     m.tabs.currentChanged.connect(nav.setCurrentIndex)
     header = m.centralWidget().layout().itemAt(0).layout()
     header.insertWidget(1, nav)
-    header.itemAt(0).widget().setText("Video Dubber Pro   •   2.2.25")
+    header.itemAt(0).widget().setText("Video Dubber Pro   •   2.2.30")
     header.setStretch(0, 3)
     header.setStretch(1, 2)
     for i in (2, 3, 4):

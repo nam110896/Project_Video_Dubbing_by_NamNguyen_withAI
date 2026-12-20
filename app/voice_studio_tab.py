@@ -76,7 +76,7 @@ class Studio(Page):
             "Từ điển phát âm • mỗi dòng một cặp, ví dụ AI=ây ai"
         )
         self.dictionary.setMaximumHeight(64)
-        self.box.addWidget(self.dictionary)
+        self.box.addWidget(btn("Cập nhật ký tự đọc tiếng",lambda:self.m.book.dictionary_dialog(False)))
         self.price = number(0, 100000, 0, 0.5, 4)
         self.form(("USD / 1 triệu ký tự", self.price))
         self.cost = label("")

@@ -48,6 +48,10 @@ class Settings(Page):
         title(self.box,"Xuất MP4 • Auto Process và xuất thủ công")
         self.mp4_mode=self.bind(m.output.mp4_mode)
         self.form(("Chế độ xuất MP4",self.mp4_mode))
+        from .export_tab import quick_volume_control
+        self.quick_volume_panel, self.quick_original_pct, self.quick_volume_slider = quick_volume_control(
+            self.bind(m.output.quick_original_pct))
+        self.box.addWidget(self.quick_volume_panel)
         self.mix_hint=label("")
         self.box.addWidget(self.mix_hint)
         self.normal_mix=QWidget()
@@ -65,8 +69,12 @@ class Settings(Page):
         form.addRow(btn("Mở tab Trộn âm để chỉnh chi tiết",lambda:m.tabs.setCurrentIndex(4)))
         self.box.addWidget(self.normal_mix)
         title(self.box, "Vùng lấy phụ đề và OCR")
+        self.ocr_engine = self.bind(m.ocr.engine)
         self.form(
-            ("Ngôn ngữ / OCR", self.bind(m.ocr.engine)),
+            ("Ngôn ngữ / OCR", self.ocr_engine),
+            ("Dịch ngoại ngữ", self.bind(m.ocr.language_translator)),
+            ("Gộp câu tương tự", self.bind(m.ocr.merge)),
+            ("Lọc chữ rác OCR", self.bind(m.ocr.noise)),
             ("Tần suất", self.bind(m.ocr.fps)),
             ("Tin cậy", self.bind(m.ocr.conf)),
             ("Bỏ đầu", self.bind(m.ocr.intro)),
@@ -123,18 +131,21 @@ class Settings(Page):
             btn("Đặt làm mặc định", self.make_default),
         )
         m.output.mp4_mode.currentIndexChanged.connect(self.update_export)
+        m.output.quick_original_pct.valueChanged.connect(self.update_export)
         self.checks["render"].toggled.connect(self.update_export)
         self.reload()
         self.box.addStretch()
 
     def update_export(self,*_):
         quick=self.m.output.mp4_mode.currentIndex()==1
+        self.quick_volume_panel.setEnabled(quick)
+        self.quick_volume_panel.setVisible(quick)
         self.normal_mix.setEnabled(not quick)
         self.normal_mix.setVisible(not quick)
         self.checks["mix"].setEnabled(not quick)
         mode="Nhanh" if quick else "Bình thường"
         self.checks["render"].setText("Auto Process • Tạo giọng và xuất MP4 "+mode)
-        hint=("Nhanh • Tự ghép âm gốc 50% và giọng lồng 100%. Không cần chỉnh trộn âm."
+        hint=(f"Nhanh • Âm gốc {self.m.output.quick_original_pct.value()}% + giọng lồng 100%. Áp dụng cho cả xuất thủ công và Auto Process."
               if quick else "Bình thường • Chỉnh cách trộn và âm lượng bên dưới. Auto Process dùng các mức đã chọn.")
         if not self.checks["render"].isChecked():
             hint+="\nAuto Process đang dừng ở Biên tập. Bật Tạo giọng và xuất MP4 để xuất tự động."
@@ -156,6 +167,11 @@ class Settings(Page):
 
             c.currentTextChanged.connect(w.setCurrentText)
             w.currentTextChanged.connect(sync)
+        elif isinstance(w, QCheckBox):
+            c = QCheckBox()
+            c.toggled.connect(w.setChecked)
+            w.toggled.connect(c.setChecked)
+            sync = lambda: c.setChecked(w.isChecked())
         elif isinstance(w, QLineEdit):
             c = QLineEdit()
             c.textChanged.connect(w.setText)

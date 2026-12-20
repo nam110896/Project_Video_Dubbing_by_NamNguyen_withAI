@@ -193,7 +193,7 @@ class Ocr(Page):
         quick=hasattr(self.m,"output") and self.m.output.mp4_mode.currentIndex()==1
         if enabled:
             target="MP4 Nhanh" if quick else "MP4 Bình thường"
-            detail="Âm gốc 50% + giọng lồng 100%" if quick else "Dùng thông số trong Trộn âm"
+            detail=f"Âm gốc {self.m.output.quick_original_pct.value()}% + giọng lồng 100%" if quick else "Dùng thông số trong Trộn âm"
         else:
             target="Biên tập"
             detail="Đã tắt tạo giọng và xuất MP4 trong Cài đặt"

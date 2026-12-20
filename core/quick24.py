@@ -1,4 +1,4 @@
-"""Frame-aligned AAC checkpoints for the fixed 50/100 MP4 mix."""
+"""Frame-aligned AAC checkpoints for the adjustable quick MP4 mix."""
 from pathlib import Path
 import hashlib
 import math
@@ -12,6 +12,16 @@ from .subtitle_manager import atomic
 
 SECONDS = 300
 FRAME = 1024
+DEFAULT_ORIGINAL_PCT = 50
+
+
+def original_percent(opt):
+    """Read older jobs as 50%; keep the volume in a safe integer range."""
+    try:
+        value = int(opt.get("quick_original_pct", DEFAULT_ORIGINAL_PCT))
+    except (ValueError, TypeError, OverflowError):
+        return DEFAULT_ORIGINAL_PCT
+    return max(0, min(100, value))
 
 
 def packets(data, skip, count):
@@ -43,17 +53,18 @@ def window_key(voice, start, length, rate, job):
     return h.hexdigest()
 
 
-def encode(video, voice, rate, start, frames, pre, tmp, job, lo, hi):
+def encode(video, voice, rate, start, frames, pre, tmp, job, lo, hi, original_pct=50):
     length = (frames + pre + 4) * FRAME
     args = ["-filter_complex_threads", "1"]
     filters = []
-    sources = [voice] + ([video["path"]] if video["audio"] else [])
+    include_original = bool(video["audio"] and original_pct)
+    sources = [voice] + ([video["path"]] if include_original else [])
     for i, source in enumerate(sources):
         args += ["-ss", f"{start/rate:.9f}", "-t", f"{length/rate:.9f}", "-i", source]
         filters.append(f"[{i}:a:0]aresample={rate}:first_pts=0,aformat=channel_layouts=stereo,"
-                       f"volume={0.5 if i else 1},apad=whole_len={length},"
+                       f"volume={original_pct / 100 if i else 1},apad=whole_len={length},"
                        f"atrim=end_sample={length}[s{i}]")
-    mix = "[s0][s1]amix=inputs=2:duration=first:normalize=0," if video["audio"] else "[s0]"
+    mix = "[s0][s1]amix=inputs=2:duration=first:normalize=0," if include_original else "[s0]"
     filters.append(mix + "alimiter=limit=0.96:level=0:latency=1[out]")
     job.run([*args, "-filter_complex", ";".join(filters), "-map", "[out]",
              "-c:a", "aac", "-profile:a", "aac_low", "-aac_coder", "fast", "-b:a",
@@ -75,7 +86,8 @@ def cached_mix(video, voice, opt, work, job):
     n = math.ceil(total / step)
     initial = .30 if not opt.get("track") else .01
     job.report(initial, "Kiểm tra nội dung phim và bản đọc")
-    source = checksum(Path(video["path"]), job) if video["audio"] else "silent"
+    original_pct = original_percent(opt)
+    source = checksum(Path(video["path"]), job) if video["audio"] and original_pct else "silent"
     track = checksum(Path(voice), job) if opt.get("track") else None
     joined = work / "mixed.aac"
     job.mix_hits = 0
@@ -87,7 +99,12 @@ def cached_mix(video, voice, opt, work, job):
             start = (frame-pre)*FRAME
             length = (pre+count+4)*FRAME
             audio = track or window_key(voice, start, length, rate, job)
-            key = digest(["mix24-v1", source, audio, rate, frame, count, pre])
+            # Preserve old 50% checkpoints; other levels must never reuse a
+            # checkpoint mixed at a different volume.
+            identity = ["mix24-v1", source, audio, rate, frame, count, pre]
+            if original_pct != DEFAULT_ORIGINAL_PCT:
+                identity.append(original_pct)
+            key = digest(identity)
             dest = cache / (key + ".aac")
             stamp = dest.with_suffix(".sha256")
             lo = initial + (.84-initial)*frame/total
@@ -107,7 +124,7 @@ def cached_mix(video, voice, opt, work, job):
                 free(cache, count*FRAME/rate*64000 + 1048576)
                 with tempfile.TemporaryDirectory(dir=cache) as td:
                     tmp = Path(td)/"audio.aac"
-                    data = encode(video, voice, rate, start, count, pre, tmp, job, lo, hi)
+                    data = encode(video, voice, rate, start, count, pre, tmp, job, lo, hi, original_pct)
                     tmp.write_bytes(data)
                     tmp.replace(dest)
                     atomic(stamp, hashlib.sha256(data).hexdigest())

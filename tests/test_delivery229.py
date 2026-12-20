@@ -159,7 +159,7 @@ def test_gui(tmp_path, movie, monkeypatch):
             time.sleep(0.01)
         assert not w.worker and not errors, errors
 
-    assert w.tabs.count() == 13
+    assert w.tabs.count() == 14 and w.tabs.tabText(13) == "Đọc sách"
     w.load(movie["path"])
     wait()
     assert w.cutter.b.text() == "00:00:04.000"

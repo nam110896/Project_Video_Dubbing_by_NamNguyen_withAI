@@ -122,6 +122,7 @@ class Workspace(Page):
             folder=m.output.path.text(),
             quality=m.output.quality.currentIndex(),
             fast=m.output.fast.isChecked(), quick_mp4=m.output.mp4_mode.currentIndex()==1,
+            quick_original_pct=m.output.quick_original_pct.value(),
             lab=m.lab.config(),
             language_translator=m.ocr.language_translator.currentText(),
             encode=m.encode.config(),
@@ -152,7 +153,7 @@ class Workspace(Page):
         m.output.path.setText(str(self.portable/pack.OUTPUT) if getattr(self,"portable",None) else d["folder"])
         m.output.quality.setCurrentIndex(d["quality"])
         m.output.fast.setChecked(d["fast"])
-        m.output.mp4_mode.setCurrentIndex(int(bool(d.get("quick_mp4",False))))
+        m.output.restore_mp4_mode(d)
         m.lab.restore(d["lab"])
         from core.offline_nmt import NAME as NMT
         selected = d.get("language_translator", NMT)
@@ -189,7 +190,7 @@ class Workspace(Page):
     def restore_tab(self, data):
         tabs = self.m.tabs
         if "tab_name" in data:
-            index = next((i for i in range(tabs.count()) if tabs.tabText(i) == data["tab_name"]), 0)
+            index = next((i for i in range(tabs.count()) if (self.m.tab_keys[i] if hasattr(self.m,"tab_keys") else tabs.tabText(i)) == data["tab_name"]), 0)
         else:
             index = data.get("tab", 0)
             index = 0 if index == 6 else index - 1 if index > 6 else index
@@ -275,7 +276,7 @@ class Workspace(Page):
             self.refresh_known(self.portable or self.home)
             self.note.setText(str(self.portable or self.home))
             if not self.portable:
-                self.m.setWindowTitle(TITLE + "  •  2.2.25  •  " + self.home.name)
+                self.m.setWindowTitle(TITLE + "  •  2.2.30  •  " + self.home.name)
             if hasattr(self.m, "project_location"):
                 self.m.project_location.setText(str(self.portable or self.home))
             p = self.home / "project.json"
@@ -375,7 +376,7 @@ class Workspace(Page):
                         name=m.output.name.text(),
                         selected_track=m.output.tracks.currentData(),
                         tab=m.tabs.currentIndex(),
-                        tab_name=m.tabs.tabText(m.tabs.currentIndex()),
+                        tab_name=m.tab_keys[m.tabs.currentIndex()] if hasattr(m,"tab_keys") else m.tabs.tabText(m.tabs.currentIndex()),
                         delogo=m.output.delogo.isChecked(),
                         transcript="transcript.json",
                     ),
@@ -388,7 +389,7 @@ class Workspace(Page):
                     "last": self.last,
                     "size": [m.width(), m.height()],
                     "tab": m.tabs.currentIndex(),
-                    "tab_name": m.tabs.tabText(m.tabs.currentIndex()),
+                    "tab_name": m.tab_keys[m.tabs.currentIndex()] if hasattr(m,"tab_keys") else m.tabs.tabText(m.tabs.currentIndex()),
                     "profile": self.active,
                     "global": self.global_cfg,
                 },

@@ -55,7 +55,7 @@ def test_gui_property(tmp_path,monkeypatch):
     w.output.path.setText(str(tmp_path))
     raw=w.properties.report()
     assert "PRIVATE_" not in raw and str(tmp_path) not in raw
-    assert json.loads(raw)["app_version"]=="2.2.25"
+    assert json.loads(raw)["app_version"]==p.VERSION
     w.tabs.setCurrentIndex(3)
     lock_tabs(w,True)
     assert w.tabs.isTabEnabled(w.property_index)

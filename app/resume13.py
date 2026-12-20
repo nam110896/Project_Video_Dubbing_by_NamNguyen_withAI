@@ -5,10 +5,10 @@ from tts.tts_cache import plan
 from core.subtitle_manager import validate
 
 
-def start(m, rows, cfg, tasks, mode):
+def start(m, rows, cfg, tasks, mode, args=None):
     from . import process15
 
-    m.pending_voice = process15.begin(m, mode, {}, rows, cfg, tasks)
+    m.pending_voice = process15.begin(m, mode, args or {}, rows, cfg, tasks)
 
 
 def resume(m, p=None):
@@ -77,7 +77,7 @@ def resume(m, p=None):
                 m.output.delogo.setChecked(saved["delogo"])
                 m.output.quality.setCurrentIndex(settings["quality"])
                 m.output.fast.setChecked(settings["fast"])
-                m.output.mp4_mode.setCurrentIndex(int(bool(settings.get("quick_mp4",False))))
+                m.output.restore_mp4_mode(settings)
                 m.editor.extend.setChecked(saved["extend"])
                 if mode == "process":
                     m.options.restore(settings["steps"])
@@ -92,6 +92,7 @@ def resume(m, p=None):
                     False,
                     direct_mp4=mode in ("mp4", "auto_voice"),
                     auto_voice=mode == "auto_voice",
+                    delivery=saved.get("args", {}).get("delivery"),
                     prepared=(rows, cfg, result),
                 )
         finally:

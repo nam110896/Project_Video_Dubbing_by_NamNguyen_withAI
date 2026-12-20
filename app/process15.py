@@ -331,13 +331,17 @@ def resume(m, chosen=None):
         m.workspace.apply(d["settings"])
         m.output.path.setText(folder)
         m.editor.names = d["names"]
+        if mode == "auto":
+            m.output.name.setText(d["name"])
+            m.editor.extend.setChecked(d["extend"])
+            m.output.delogo.setChecked(d["delogo"])
     if mode in ("export", "mix", "timing"):
         m.mixer.restore(d["settings"]["base"]["mix"])
         m.editor.extend.setChecked(d["extend"])
         m.output.delogo.setChecked(d["delogo"])
         m.output.quality.setCurrentIndex(d["settings"]["quality"])
         m.output.fast.setChecked(d["settings"]["fast"])
-        m.output.mp4_mode.setCurrentIndex(int(bool(d["settings"].get("quick_mp4",False))))
+        m.output.restore_mp4_mode(d["settings"])
         if d["settings"]["tts"] != m.studio.cfg():
             m.studio.restore(d["settings"]["tts"])
         m.output.refresh_tracks(d["track"])

@@ -85,7 +85,7 @@ class Edge:
             SSL_CTX.load_default_certs()
 
         voice = settings["voice"]
-        if voice not in voices(EDGE):
+        if voice not in voices(EDGE) and voice not in ("en-US-JennyNeural","en-US-GuyNeural"):
             raise EdgeError("Chọn Nam Minh hoặc Hoài My.")
         if not any(c.isalnum() for c in text):
             # Dấu câu thuần túy là khoảng nghỉ, không yêu cầu dịch vụ đọc.

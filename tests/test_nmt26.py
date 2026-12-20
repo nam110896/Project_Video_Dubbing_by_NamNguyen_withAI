@@ -52,7 +52,7 @@ def test_free_gui_no_confirm(monkeypatch):
     prompts=[]
     monkeypatch.setattr(w,"ask",lambda message: prompts.append(message) or False)
     calls=[]
-    monkeypatch.setattr(w,"run",lambda work,done: calls.append((work,done)))
+    monkeypatch.setattr(w,"run",lambda work,done,**kwargs: calls.append((work,done,kwargs)))
     w.lab.translate("all")
-    assert not prompts and len(calls)==1
+    assert not prompts and len(calls)==1 and calls[0][2]["stage"]=="lab"
     w.close()

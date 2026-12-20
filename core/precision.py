@@ -143,3 +143,41 @@ def verify(rows, video, roi, engine, threshold, job):
             continue
         row.update(text=t, original=t, confidence=c)
     return out
+
+EN_DEEP = "Anh • Đa khung"
+
+def english_vote(base, readings):
+    def key(t):
+        return tuple(re.findall(r"[a-z0-9']+",t.casefold()))
+    groups=Counter(key(t) for t,c in readings if c>=.4 and key(t))
+    if not groups:return base
+    winner,n=groups.most_common(1)[0]
+    if n<2 or list(groups.values()).count(n)>1:return base
+    t,c=max(((t,c) for t,c in readings if key(t)==winner),key=lambda a:a[1])
+    if base[1]>=.7 and re.findall(r'\d+',base[0])!=re.findall(r'\d+',t):return base
+    return (t,c) if c>=base[1]-.15 else base
+
+def verify_english(rows,video,roi,engine,threshold,job):
+    out=[r.copy() for r in rows]
+    if not rows:return out
+    start=rows[0]['start'];stop=min(video['duration'],rows[-1]['end'])
+    schedule={};votes={}
+    for i,r in enumerate(rows):
+        a,b=r['start'],r['end']
+        for fraction in (.23,.5,.77):
+            k=round((a+(b-a)*fraction-start)*10)
+            if a<=start+k/10<b:schedule.setdefault(k,set()).add(i)
+    if not schedule:return out
+    with stream(video,roi,10,start,job,stop=stop) as frames:
+        for k,img in enumerate(frames):
+            job.check()
+            if k not in schedule:continue
+            engine.last=None
+            t,c,_=engine.read(img,(0,0,1,1),threshold)
+            for i in schedule[k]:votes.setdefault(i,[]).append((t,c))
+            job.report(.65+.34*k/max(1,10*(stop-start)),f"English OCR • {len(votes)}/{len(rows)}")
+    for i,readings in votes.items():
+        row=out[i]
+        t,c=english_vote((row['text'],row['confidence']),readings)
+        row.update(text=t,original=t,confidence=c)
+    return out

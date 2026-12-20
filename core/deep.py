@@ -67,7 +67,7 @@ def process(
         and not model.startswith(("Ollama/", "llama.cpp/"))
     ):
         raise ValueError("Chỉ sử dụng AI cục bộ cho OCR.")
-    cfg = dict(language=backend, context=8192, batch=16, prompt=names, mode="ocr")
+    cfg = dict(language="Anh" if backend=="Anh • Đa khung" else backend, context=8192, batch=16, prompt=names, mode="ocr")
     doc = lab.Document((work / (film + "_cleaned_ocr.txt")).read_text("utf8"))
     warn = ""
     try:

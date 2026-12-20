@@ -1,0 +1,122 @@
+"""Translate presentation only. Preserve project keys, input text and model IDs."""
+from PySide6.QtCore import QSettings,QEvent,QObject,Qt
+from PySide6.QtWidgets import (QLabel,QAbstractButton,QGroupBox,QTableWidget,QComboBox,
+    QStyledItemDelegate,QStylePainter,QStyleOptionComboBox,QStyle,QHBoxLayout,QWidget,QApplication,QMessageBox)
+from .english28 import TEXT
+TEXT.update({"Tải giọng Anh":"Download English voice",'Đọc sách':'Audiobook','Đọc chữ':'OCR','Biên tập':'Editor','Giọng AI':'AI Voice','Xuất':'Export','Thử giọng':'Voice preview',
+ 'Anh':'English','Anh • Đa khung':'English • Multi-frame','Việt tự động':'Vietnamese • Auto','Việt • Đa khung':'Vietnamese • Multi-frame','Việt HD':'Vietnamese HD',
+ 'Trung giản thể':'Chinese (Simplified)','Trung phồn thể':'Chinese (Traditional)','Hàn':'Korean','Nhật':'Japanese',
+ 'Đoạn đọc':'Text','Số chữ':'Words','Ngắt':'Pause','STT':'No.','Lời thoại':'Dialogue','Trạng thái':'Status',
+ 'Chưa đăng nhập':'Signed out','Không thành công':'Failed','Hãy chọn video trước.':'Select a video first.','Đã dừng':'Paused','Đang xử lý…':'Processing…','Hoàn tất':'Completed',
+ 'Đóng':'Close','Sao chép thông báo':'Copy message','Chọn MP4 trước.':'Choose an MP4 first.',
+ 'Chuẩn • 16 bước':'Standard • 16 steps','Nhanh • 8 bước':'Fast • 8 steps','Đang tạm dừng và lưu tiến độ…':'Pausing and saving progress…',
+ 'Chọn file MP4 trên máy':'Choose a local MP4','Dán văn bản Việt – Anh hoặc nhập tệp TXT (UTF-8 / UTF-16 có BOM).':'Paste Vietnamese or English text, or import TXT (UTF-8 or UTF-16 with BOM).',
+ 'Tải trực tiếp dùng rclone với quyền Drive. Auto Process dùng thư mục đồng bộ bên dưới.':'Direct upload uses rclone with Drive access. Auto Process uses the synced folder below.',
+ 'rclone yêu cầu quyền toàn bộ Drive để ghi thư mục có sẵn. Đăng nhập bằng trình duyệt?':'rclone requests full Google Drive access to write to existing folders. Sign in via your browser?',
+ 'Edge TTS • Cho phép gửi các đoạn EN qua Internet?':'Edge TTS • Send English passages online?',
+ 'Đang đọc sách • Tạm dừng để giữ các đoạn đã hoàn tất.':'Reading book • Pause to keep finished segments.',
+ 'Sẵn sàng • Chỉ tạo những đoạn chưa có trong bộ nhớ đệm.':'Ready • Only uncached segments will be generated.',
+ 'Nhập văn bản hoặc chọn tệp TXT trước.':'Paste text or choose a TXT file first.',
+ 'Chưa có đoạn văn':'No segments','Thiếu Piper English. Chọn Cài giọng Anh hoặc chọn Edge TTS.':'Piper English missing. Install the voice or select Edge TTS.',
+ 'Chọn rclone.exe từ bộ rclone chính thức trước.':'Choose rclone.exe from the official distribution first.',
+ 'Dán link thư mục Google Drive hợp lệ.':'Paste a valid Google Drive folder URL.',
+ 'Mở thư mục trên Drive rồi sao chép liên kết.':'Open the Drive folder and copy its link.'})
+LIGHT="""
+QWidget {background:#f4f7fb;color:#162e42;font-size:13px}
+QLabel,QCheckBox {background:transparent;color:#183849}
+QGroupBox,QTabWidget::pane {background:#fff;border:1px solid #c8d7e4;border-radius:8px;padding:8px}
+QLabel#head,QGroupBox::title {color:#07695e;font-weight:600}
+QPushButton,QComboBox,QLineEdit,QSpinBox,QDoubleSpinBox,QTabBar::tab {background:white;color:#163049;border:1px solid #afc5d7;border-radius:6px;padding:7px}
+QPushButton:hover,QTabBar::tab:hover {background:#e1f1fa}
+QPushButton#primary,QTabBar::tab:selected {background:#08796e;color:white;border-color:#08796e}
+QPushButton#wipe {background:#ffeded;color:#8c2033}
+QPushButton:disabled,QComboBox:disabled {background:#e5ecf2;color:#667582}
+QAbstractItemView,QPlainTextEdit,QTextEdit {background:#fff;color:#173249;selection-background-color:#08796e;selection-color:white;gridline-color:#d2dee7}
+QHeaderView::section {background:#dce8f2;color:#183849;padding:5px}
+QProgressBar {background:#deebf5;color:#132c40;text-align:center;border:0}
+QProgressBar::chunk {background:#56c6b2}
+"""
+def translate(s):
+    if s in TEXT:return TEXT[s]
+    for a,b in (('MP4 Bình thường','Standard MP4'),('MP4 Nhanh','Fast MP4'),('Đã xuất •','Exported •'),('Không thành công','Failed'),('Lỗi:','Error:'),('Bước gần nhất','Last step'),('Thời gian xử lý','Elapsed'),('Đã chạy','Elapsed'),('Còn khoảng','Remaining'),('Đang ước tính…','Estimating…'),('đoạn • Tối đa 15 chữ/đoạn','segments • Up to 15 words each'),('Xóa đã chọn','Delete selected'),('lần/giây','scans/s'),('Tạo giọng và xuất','Generate and export'),('Âm gốc','Original audio'),('Dùng thông số trong Trộn âm','Use Audio Mix settings'),('Đã lưu dự án sách','Book project saved'),('Dừng tại Biên tập','Stop at Editor'),('Đã giữ tiến độ sách','Book progress saved'),('Bỏ đầu/cuối','Skip intro/outro'),('tin cậy','confidence'),('Vùng chữ (trái/trên/phải/dưới)','Region (left/top/right/bottom)'),('Gộp OCR','Merge OCR'),('Lọc rác','Filter noise'),('Thanh lọc trước/sau','Clean before/after'),('Tắt','Off'),('Bật','On')):
+        s=s.replace(a,b)
+    return s
+
+class Choices(QStyledItemDelegate):
+    def displayText(self,value,locale):
+        return translate(str(value)) if self.parent().property('english28') else str(value)
+
+class Appearance(QObject):
+    def __init__(self,m):
+        super().__init__(m)
+        self.m=m
+        self.pref=QSettings('VietDubPro','Appearance28')
+        self.original=m.styleSheet()
+        self.tabs=[m.tabs.tabText(i) for i in range(m.tabs.count())]
+        m.tab_keys=self.tabs
+        self.language=QComboBox();self.language.addItems(['Tiếng Việt','English'])
+        self.theme=QComboBox();self.theme.addItems(['Dark','Light / Shine'])
+        bar=QWidget();lay=QHBoxLayout(bar)
+        for text,w in [('Language / Ngôn ngữ',self.language),('Theme / Giao diện',self.theme)]:
+            lay.addWidget(QLabel(text));lay.addWidget(w)
+        m.options.box.insertWidget(0,bar)
+        for w,k in [(self.language,'language'),(self.theme,'theme')]:
+            w.setCurrentIndex(int(self.pref.value(k,0,type=int)==1))
+            w.currentIndexChanged.connect(self.apply)
+        self.en=False
+        self.widgets=m.findChildren(QAbstractButton)+m.findChildren(QLabel)+m.findChildren(QGroupBox)
+        self.labels={}
+        self.combos=[]
+        for w in m.findChildren(QComboBox):
+            if w.isEditable() or w is m.navigation or w in (self.language,self.theme):continue
+            if any(translate(w.itemText(i))!=w.itemText(i) for i in range(w.count())):
+                w.setItemDelegate(Choices(w));self.combos.append(w)
+        self.headers=[(h,h.text()) for t in m.findChildren(QTableWidget) for i in range(t.columnCount()) if (h:=t.horizontalHeaderItem(i))]
+        self.styles={w:w.styleSheet() for w in m.findChildren(QLabel) if w.styleSheet()}
+        QApplication.instance().installEventFilter(self)
+        self.apply()
+
+    def update_label(self,w):
+        group=isinstance(w,QGroupBox)
+        s=w.title() if group else w.text()
+        old,last=self.labels.get(w,(s,s))
+        if s!=last:old=s
+        new=translate(old) if self.en else old
+        self.labels[w]=(old,new)
+        if s!=new:(w.setTitle if group else w.setText)(new)
+
+    def apply(self,*_):
+        m=self.m
+        self.en=self.language.currentIndex()==1
+        light=self.theme.currentIndex()==1
+        self.pref.setValue('language',int(self.en));self.pref.setValue('theme',int(light))
+        m.setStyleSheet(LIGHT if light else self.original)
+        for w,s in self.styles.items():w.setStyleSheet('color:#175e67' if light else s)
+        nav=m.navigation;nav.blockSignals(True);nav.clear()
+        for i,s in enumerate(self.tabs):
+            name=translate(s) if self.en else s
+            m.tabs.setTabText(i,name);nav.addItem(name)
+        nav.setCurrentIndex(m.tabs.currentIndex());nav.blockSignals(False)
+        for w in self.widgets:self.update_label(w)
+        for h,s in self.headers:
+            try:h.setText(translate(s) if self.en else s)
+            except RuntimeError:pass
+        for w in self.combos:w.setProperty('english28',self.en);w.update()
+        for w in (m.cloud.mp4,m.book.source):
+            s=w.property('original_hint') or w.placeholderText()
+            w.setProperty('original_hint',s);w.setPlaceholderText(translate(s) if self.en else s)
+
+    def eventFilter(self,w,e):
+        if self.en:
+            if e.type()==QEvent.Paint and isinstance(w,QComboBox) and w.property('english28') and not w.isEditable():
+                opt=QStyleOptionComboBox();w.initStyleOption(opt)
+                opt.currentText=translate(opt.currentText)
+                painter=QStylePainter(w)
+                painter.drawComplexControl(QStyle.CC_ComboBox,opt)
+                painter.drawControl(QStyle.CE_ComboBoxLabel,opt);painter.end()
+                return True
+            if e.type() in (QEvent.Show,QEvent.Paint) and isinstance(w,(QLabel,QAbstractButton)) and w in self.labels:
+                self.update_label(w)
+            if e.type()==QEvent.Show and isinstance(w,QMessageBox) and w.parent()==self.m:
+                w.setText(translate(w.text()))
+        return False

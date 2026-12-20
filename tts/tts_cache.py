@@ -1,5 +1,5 @@
 from config.settings import DATA, digest
-from .pronunciation import prepare
+from .pronunciation import rules,clean
 import soundfile as sf
 
 
@@ -27,6 +27,7 @@ def plan(rows, cfg, folder=DATA / "voices", *, job=None):
     count = total = 0
     seen = {}
     ready = 0
+    pattern, replace = rules(cfg["dict"])
     for i, r in enumerate(rows):
         if job is not None:
             job.check()
@@ -34,7 +35,7 @@ def plan(rows, cfg, folder=DATA / "voices", *, job=None):
                 job.report(
                     (i + 1) / len(rows), f"Kiểm tra giọng đã lưu • {i+1}/{len(rows)}"
                 )
-        text = prepare(r["text"], cfg["dict"])
+        text = pattern.sub(replace,clean(r["text"]))
         name = cfg["voices"].get(r["speaker"]) or cfg["voices"]["A"]
         if not name:
             raise ValueError("Chọn giọng đọc.")

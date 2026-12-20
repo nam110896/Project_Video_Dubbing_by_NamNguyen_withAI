@@ -9,6 +9,7 @@ FOREIGN = {
     "Nhật": "jpn",
     "Hàn": "kor",
     "Anh": "eng",
+    "Anh • Đa khung": "eng",
 }
 
 

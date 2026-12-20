@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "2.2.25"
+VERSION = "2.2.30"
 GB = 1024 ** 3
 
 
