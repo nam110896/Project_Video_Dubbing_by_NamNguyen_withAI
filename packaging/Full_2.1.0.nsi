@@ -1,0 +1,52 @@
+Unicode true
+!include "MUI2.nsh"
+!include "x64.nsh"
+!include "WinVer.nsh"
+Name "Vietnamese Subtitle AI Dubber Pro"
+OutFile "..\dist\VietnameseSubtitleAIDubberPro_Full_Setup_2.1.0.exe"
+RequestExecutionLevel user
+InstallDir "$LOCALAPPDATA\Programs\VietnameseSubtitleAIDubberPro"
+SetCompressor zlib
+!define MUI_ICON "..\assets\app.ico"
+!define MUI_UNICON "..\assets\app.ico"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\VietnameseSubtitleAIDubberPro.exe"
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+!define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\VietnameseSubtitleAIDubberPro"
+Function .onInit
+  ${IfNot} ${RunningX64}
+    MessageBox MB_OK "Requires 64-bit Windows."
+    Abort
+  ${EndIf}
+  ${IfNot} ${AtLeastWin10}
+    MessageBox MB_OK "Requires Windows 10 or later."
+    Abort
+  ${EndIf}
+FunctionEnd
+Section
+  SetShellVarContext current
+  SetOutPath "$INSTDIR"
+  File /r "..\dist\VietnameseSubtitleAIDubberPro\*"
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+  CreateShortcut "$DESKTOP\Vietnamese Subtitle AI Dubber Pro.lnk" "$INSTDIR\VietnameseSubtitleAIDubberPro.exe"
+  CreateShortcut "$SMPROGRAMS\Vietnamese Subtitle AI Dubber Pro.lnk" "$INSTDIR\VietnameseSubtitleAIDubberPro.exe"
+  WriteRegStr HKCU "${KEY}" "DisplayName" "Vietnamese Subtitle AI Dubber Pro"
+  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\VietnameseSubtitleAIDubberPro.exe"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "2.1.0"
+  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegDWORD HKCU "${KEY}" "NoModify" 1
+  WriteRegDWORD HKCU "${KEY}" "NoRepair" 1
+SectionEnd
+Section "Uninstall"
+  SetShellVarContext current
+  Delete "$DESKTOP\Vietnamese Subtitle AI Dubber Pro.lnk"
+  Delete "$SMPROGRAMS\Vietnamese Subtitle AI Dubber Pro.lnk"
+  DeleteRegKey HKCU "${KEY}"
+  Delete "$INSTDIR\VietnameseSubtitleAIDubberPro.exe"
+  Delete "$INSTDIR\Uninstall.exe"
+  RMDir /r "$INSTDIR\_internal"
+  RMDir "$INSTDIR"
+SectionEnd

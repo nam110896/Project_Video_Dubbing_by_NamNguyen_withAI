@@ -1,0 +1,716 @@
+from core.export_names import film_from_window, available_file
+from .widgets import *
+from core.subtitle_manager import cue, seconds, stamp, read_srt, srt, validate
+
+
+class SubtitleTable(QTableWidget):
+    delete_rows = Signal()
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Delete and self.state() != QAbstractItemView.EditingState:
+            self.delete_rows.emit()
+            e.accept()
+            return
+        super().keyPressEvent(e)
+
+
+class Editor(Page):
+    def __init__(self, m):
+        super().__init__(m)
+        title(self.box, "03   Kiểm tra lời thoại")
+        from .ai_manager import settings
+
+        self.batch = combo(["50", "25", "12"])
+        self.batch.setCurrentText(settings().value("Batch202", "50", type=str))
+        self.batch.currentTextChanged.connect(
+            lambda s: settings().setValue("Batch202", s)
+        )
+        self.batch.setToolTip(
+            "Áp dụng cho Qwen3 và Auto Process. Tự chia nhỏ nếu nội dung dài hoặc AI trả thiếu."
+        )
+        self.vietcheck = QCheckBox(
+            "VietCheck v3 • Qwen3 dùng ngữ cảnh 3 câu trước và sau, giữ mốc gốc, lọc trùng trong 5 giây"
+        )
+        self.vietcheck.setChecked(settings().value("VietCheck204", True, type=bool))
+        self.vietcheck.toggled.connect(
+            lambda on: settings().setValue("VietCheck204", on)
+        )
+        self.box.addWidget(self.vietcheck)
+        self.undo_button = btn("Hoàn tác", self.undo_review)
+        self.undo_button.setEnabled(False)
+        row(
+            self.box,
+            btn("AI miễn phí • Qwen3", self.local_ai, True),
+            btn("Duyệt bằng GPT", self.gpt),
+            btn("Test API GPT", self.check_key),
+            btn("Lọc ngoại tuyến", self.review),
+            self.undo_button,
+        )
+        self.receipt = label("Bảng hiện tại • Chưa áp dụng duyệt GPT")
+        row(
+            self.box,
+            self.receipt,
+            label("Qwen3 • dòng/lượt"),
+            self.batch,
+        )
+        row(
+            self.box,
+            btn("Lọc link và chữ rác", self.remove_noise, True),
+            label(
+                "Lọc nhanh trên máy • Dùng AI miễn phí để xét thêm câu vô nghĩa theo ngữ cảnh."
+            ),
+        )
+        row(
+            self.box,
+            btn("Lọc chính xác", lambda: self.apply_rules(0)),
+            btn("Lọc tích cực", lambda: self.apply_rules(1)),
+            btn("Sửa tệp lọc", self.edit_rules),
+        )
+        self.history = []
+        self.snapshot = None
+        from core.user_filters import paths
+
+        try:
+            paths()
+        except ValueError as exc:
+            self.receipt.setText(str(exc))
+        self.names = ""
+        self.video_check = QCheckBox("Đối chiếu video")
+        self.video_check.setChecked(True)
+        self.video_check.setToolTip(
+            "So sánh nét chữ và đọc lại các câu khó trong vùng phụ đề đã chọn. Bỏ chọn để duyệt nhanh chỉ bằng chữ."
+        )
+        self.hide_titles = QCheckBox("Bỏ tiêu đề tập lặp lại")
+        self.hide_titles.setChecked(True)
+        row(
+            self.box,
+            self.video_check,
+            self.hide_titles,
+            btn("Tên riêng", self.edit_names),
+        )
+        self.extend = QCheckBox("Chừa thêm thời gian cho âm cuối nhỏ dần")
+        self.extend.setChecked(True)
+        row(self.box, btn("Thanh lọc", self.cleanup), self.extend)
+        self.find = QLineEdit()
+        self.find.setPlaceholderText("Tìm trong phụ đề")
+        self.repl = QLineEdit()
+        self.repl.setPlaceholderText("Thay bằng")
+        row(self.box, self.find, self.repl, btn("Thay tất cả", self.replace))
+        self.find.textChanged.connect(self.search)
+        t = self.table = SubtitleTable(0, 7)
+        t.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        t.setStyleSheet("QTableWidget::item:selected {background:#235eca;color:white;}")
+        self.multi = QCheckBox("Chọn nhiều")
+        self.multi.toggled.connect(self.mode_changed)
+        self.remove_btn = btn("Xóa đã chọn (0)", self.delete_selected)
+        self.remove_btn.setEnabled(False)
+        row(
+            self.box,
+            self.multi,
+            btn("Chọn hết dòng hiện", t.selectAll),
+            btn("Bỏ chọn", t.clearSelection),
+            self.remove_btn,
+        )
+        t.delete_rows.connect(self.delete_selected)
+        t.setHorizontalHeaderLabels(
+            ["STT", "Bắt đầu", "Kết thúc", "Lời thoại", "OCR", "Vai", "Trạng thái"]
+        )
+        t.verticalHeader().hide()
+        t.setSelectionBehavior(QAbstractItemView.SelectRows)
+        t.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
+        t.horizontalHeader().setMinimumSectionSize(35)
+        for k, w in enumerate([38, 112, 112, 170, 54, 55, 97]):
+            t.setColumnWidth(k, w)
+        t.setMinimumHeight(230)
+        t.itemChanged.connect(self.changed)
+        t.itemSelectionChanged.connect(self.selection_changed)
+        self.box.addWidget(t, 1)
+        row(
+            self.box,
+            btn("Thêm", self.add),
+            btn("Gộp", lambda: self.modify("merge")),
+            btn("Tách", lambda: self.modify("split")),
+            btn("Xem đoạn", lambda: self.jump(True)),
+        )
+        row(
+            self.box,
+            btn("Nhập TXT", lambda: self.load(True)),
+            btn("Xuất TXT", self.write_txt),
+            btn("AI TXT • VietCheck v6", self.chat_txt, True),
+        )
+        row(
+            self.box,
+            btn("Nhập SRT", self.load),
+            btn("Xuất SRT", self.write),
+            btn("Duyệt chọn", lambda: self.approve(False)),
+            btn("Duyệt tất cả", lambda: self.approve(True)),
+        )
+        row(
+            self.box,
+            btn("Dịch sang Việt", self.translate, True),
+            btn("Lưu dự án", m.save),
+            btn("Tạo giọng AI", lambda: m.generate(False), True),
+            btn("Tạo thẳng MP4", lambda: m.generate(False, direct_mp4=True), True),
+        )
+        self.box.addWidget(
+            label(
+                "Dòng màu vàng cần duyệt. Nhấp đúp để sửa. Chọn vai A, B hoặc C. Di chuột lên lời thoại để xem chữ OCR ban đầu."
+            )
+        )
+
+    def edit_rules(self):
+        from .filter_dialog import edit
+
+        edit(self)
+
+    def apply_rules(self, mode):
+        from core.user_filters import matches
+
+        rows = self.rows()
+        if not rows:
+            raise ValueError("Chưa có phụ đề.")
+        ids = matches(rows, mode)
+        name = ("Lọc chính xác", "Lọc tích cực")[mode]
+        if not ids:
+            self.receipt.setText(name + " • Không có dòng khớp trong bảng.")
+            return
+        if len(ids) == len(rows) and not self.m.ask(
+            f"Tất cả {len(rows)} dòng đều khớp. Xóa toàn bộ bảng?"
+        ):
+            return
+        self.remove_rows(rows, ids, name)
+
+    def mode_changed(self, on):
+        self.table.setSelectionMode(
+            QAbstractItemView.MultiSelection
+            if on
+            else QAbstractItemView.ExtendedSelection
+        )
+
+    def selection_changed(self):
+        n = len(self.selected())
+        self.remove_btn.setEnabled(n > 0)
+        self.remove_btn.setText(f"Xóa đã chọn ({n})")
+        if n == 1:
+            self.jump()
+
+    def delete_selected(self):
+        ids = self.selected()
+        if not ids:
+            return
+        self.remove_rows(self.rows(), ids, "Xóa thủ công")
+
+    def remove_rows(self, rows, ids, source):
+        removed = set(ids)
+        kept = [r for i, r in enumerate(rows) if i not in removed]
+        stack = self.history + ([self.snapshot] if self.snapshot else [])
+        self.fill(kept)
+        self.history = stack[-9:]
+        self.snapshot = rows
+        self.undo_button.setEnabled(True)
+        note = f"{source} • Đã xóa {len(removed)} dòng • Còn {len(kept)} dòng • Hoàn tác để khôi phục"
+        self.receipt.setText(note)
+        self.m.status.setText(note)
+        if kept:
+            i = min(ids[0], len(kept) - 1)
+            if not self.table.isRowHidden(i):
+                self.table.scrollToItem(self.table.item(i, 3))
+
+    def remove_noise(self):
+        from core.noise import proposals
+
+        rows = self.rows()
+        validate(rows, self.m.require()["duration"])
+        self.suggest(rows, proposals(rows), "Lọc link và chữ rác")
+
+    def translate(self, language=None):
+        from .translate_dialog import open_translation
+
+        if language is None:
+            from core.chinese import LANGS
+
+            lang = self.m.ocr.engine.currentText()
+            if lang in LANGS:
+                language = lang
+        open_translation(self, language)
+
+    def cleanup(self):
+        from core.finishing import filter_dialogue, SYMBOLS
+        from PySide6.QtWidgets import QDialog
+
+        rows = self.rows()
+        validate(rows, self.m.require()["duration"])
+        d = QDialog(self)
+        d.setWindowTitle("Thanh lọc")
+        box = QVBoxLayout(d)
+        merge = QCheckBox("Gộp câu trùng cùng vai trong 5 giây • giống từ 70%")
+        merge.setChecked(True)
+        box.addWidget(merge)
+        box.addWidget(
+            label(
+                "Giữ lời rõ nhất và bắt đầu đọc từ lần xuất hiện đầu tiên. Sửa lỗi OCR tiếng Việt, loại chuỗi rác và dòng ghép lặp. Giữ các câu ngắn thông dụng. Bỏ chọn để giữ bản gốc."
+            )
+        )
+        box.addWidget(
+            label(
+                "Các dấu muốn bỏ • Xóa trống để giữ nguyên. Giữ dấu chấm giữa hai chữ số."
+            )
+        )
+        symbols = QLineEdit(SYMBOLS)
+        box.addWidget(symbols)
+        box.addWidget(label("Sau khi áp dụng, mở lại Thanh lọc và chọn Rà soát để xem câu gần giống, từ bất thường hoặc tiêu đề. Các mục này không tự áp dụng."))
+        row(box,btn("Hủy",d.reject),btn("Rà soát nghi vấn",lambda:d.done(2)),btn("Xem trước thanh lọc",d.accept,True))
+        choice=d.exec()
+        if choice==2:
+            from core.smart_cleanup import review
+            self.suggest(rows,review(rows),"Rà soát nghi vấn")
+        elif choice==1:
+            self.suggest(
+                rows,
+                filter_dialogue(
+                    rows, symbols.text().replace(" ", ""), merge.isChecked()
+                ),
+                "Thanh lọc",
+            )
+        d.deleteLater()
+
+    def edit_names(self):
+        from core.context_review import parse_names
+
+        text, ok = QInputDialog.getMultiLineText(
+            self,
+            "Tên riêng và cách viết",
+            "Mỗi dòng nhập một cặp chữ sai = chữ đúng. Ví dụ Hơnge = Hanae. Lưu dự án để giữ danh sách.",
+            self.names,
+        )
+        if ok:
+            parse_names(text)
+            self.names = text
+
+    def review(self):
+        from core.context_review import review, parse_names
+
+        rows = self.rows()
+        validate(rows, self.m.require()["duration"])
+
+        def done(groups):
+            self.suggest(rows, groups, "Ngoại tuyến")
+
+        video = self.m.require() if self.video_check.isChecked() else None
+        roi = self.m.importer.selected_roi() if video else None
+        names = parse_names(self.names)
+        titles = self.hide_titles.isChecked()
+        self.m.run(lambda job: review(rows, job, video, roi, names, titles), done,stage="check")
+
+    def local_ai(self):
+        from .ai_manager import refresh
+
+        refresh(self)
+
+    def check_key(self):
+        from .gpt_dialog import GPTDialog
+
+        d = GPTDialog(self, [], "")
+        d.exec()
+        d.key.clear()
+        d.deleteLater()
+
+    def gpt(self):
+        from .gpt_dialog import GPTDialog
+        from core.gpt_review import online
+
+        rows = self.rows()
+        v = self.m.require()
+        validate(rows, v["duration"])
+        d = GPTDialog(self, rows, self.names)
+        accepted = d.exec()
+        key = d.key.text().strip()
+        d.key.clear()
+        groups = d.groups
+        images = d.images.isChecked()
+        d.deleteLater()
+        if not accepted:
+            return
+        if groups is not None:
+            self.suggest(rows, groups, "ChatGPT • Nhập kết quả")
+            return
+        roi = self.m.importer.selected_roi() if images else None
+        names = self.names
+        self.m.run(
+            lambda j: online(rows, names, key, j, v if images else None, roi),
+            lambda result: self.suggest(rows, result, "OpenAI API • GPT"),stage="gpt",args=dict(images=images),
+        )
+
+    def suggest(self, rows, groups, source, selected=None):
+        from .review_dialog import Review
+
+        dialog = Review(
+            self,
+            groups,
+            viet_txt=source.startswith("VietCheck TXT"),
+            cautious=source.startswith(("AI cục bộ", "VietCheck TXT","Rà soát nghi vấn")),
+        )
+        dialog.setWindowTitle("Kiểm tra đề xuất • " + source)
+        reviewed = source.startswith(("AI cục bộ", "ChatGPT", "OpenAI API"))
+        if dialog.changed and not dialog.exec():
+            dialog.deleteLater()
+            return
+        final = dialog.result_rows if dialog.changed else rows
+        before = len(final)
+        if reviewed and not (
+            source.startswith("AI cục bộ") and self.vietcheck.isChecked()
+        ):
+            from core.transcript_cleanup import after_review
+
+            if selected is not None:
+                remaining = [
+                    n
+                    for n, (_, b) in enumerate(groups)
+                    if b is not None or not dialog.checked(n)
+                ]
+                selected = {i for i, n in enumerate(remaining) if n in selected}
+            final = after_review(final, selected)
+        if not dialog.changed and final == rows:
+            self.m.info("Không có đề xuất mới hoặc dòng trùng cần gộp.")
+        else:
+            applied = sum(dialog.checked(i) for i in dialog.changed)
+            if source == "Thanh lọc":
+                # An unchecked group can contain rows on either side of a different speaker.
+                final = sorted(final, key=lambda r:r["start"])
+            self.fill(final)
+            self.snapshot = rows
+            self.undo_button.setEnabled(True)
+            message = f"{source} • Áp dụng {applied} đề xuất • {len(rows)} → {len(final)} dòng • Tự lọc {before - len(final)}"
+            if source.startswith("VietCheck TXT") and len(rows) > len(final):
+                message = f"VietCheck • Đã bỏ {len(rows) - len(final)} dòng và giọng AI tương ứng • Giữ mốc {len(final)} dòng"
+            self.receipt.setText(message + " • Xuất SRT để lưu bảng này")
+            self.m.status.setText(message)
+        dialog.deleteLater()
+
+    def undo_review(self):
+        if self.snapshot and self.m.ask(
+            "Khôi phục bảng trước thay đổi gần nhất? Các chỉnh sửa sau đó cũng sẽ được hoàn tác."
+        ):
+            stack = self.history
+            self.fill(self.snapshot)
+            if stack:
+                self.snapshot = stack.pop()
+                self.history = stack
+                self.undo_button.setEnabled(True)
+
+    def selected(self):
+        return sorted(
+            x.row()
+            for x in self.table.selectionModel().selectedRows()
+            if not self.table.isRowHidden(x.row())
+        )
+
+    def index(self):
+        if self.table.currentRow() < 0:
+            raise ValueError("Chọn một dòng.")
+        return self.table.currentRow()
+
+    def paste_text(self):
+        from core.no_ids import update
+
+        text, ok = QInputDialog.getMultiLineText(
+            self,
+            "Cập nhật không ID",
+            "Dán một câu mỗi dòng theo thứ tự bảng, hoặc từng dòng có mốc bắt đầu --> kết thúc | lời thoại.",
+        )
+        if ok:
+            rows = update(text, self.rows())
+            validate(rows, self.m.require()["duration"])
+            self.m.workspace.send(rows)
+
+    def fill(self, rows):
+        from core.no_ids import index_rows
+
+        rows = index_rows([dict(r) for r in rows])
+        if hasattr(self.m, "workspace"):
+            self.m.workspace.mark()
+        self.receipt.setText(
+            f"Bảng hiện tại • {len(rows)} dòng • Chưa ghi nhận duyệt GPT trong phiên này"
+        )
+        self.history = []
+        self.snapshot = None
+        self.undo_button.setEnabled(False)
+        t = self.table
+        t.blockSignals(True)
+        t.setRowCount(0)
+        t.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            for k, s in enumerate(
+                [
+                    str(r.get("id", i + 1)),
+                    stamp(r["start"]),
+                    stamp(r["end"]),
+                    r["text"],
+                    f"{r['confidence']:.0%}",
+                    r["speaker"],
+                    "Đã duyệt" if r["status"] == "approved" else r.get("review", "OCR"),
+                ]
+            ):
+                item = QTableWidgetItem(s)
+                if k not in (1, 2, 3, 5):
+                    item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+                if k in (1, 2) and r.get("anchor"):
+                    a, b = r["anchor"]
+                    item.setData(Qt.UserRole, r["anchor"] if k == 1 else r["pace"])
+                    item.setToolTip(
+                        f"Mốc gốc {stamp(a)} – {stamp(b)} • {r['pace']:.2f}×"
+                    )
+                if k == 0 and r.get("bo_locked"):
+                    item.setData(
+                        Qt.UserRole,
+                        {"bo_locked": True, "bo_mute": r.get("bo_mute", [])},
+                    )
+                    item.setToolTip("Giữ mốc sau khi bỏ dòng VietCheck")
+                if k == 3:
+                    item.setToolTip(r["original"])
+                if k == 4:
+                    item.setData(Qt.UserRole, r["confidence"])
+                t.setItem(i, k, item)
+        t.blockSignals(False)
+        self.search()
+        self.color()
+
+    def rows(self):
+        t = self.table
+        out = []
+        for i in range(t.rowCount()):
+            _, a, b, txt, _, role, status = [t.item(i, k).text() for k in range(7)]
+            if role not in ["A", "B", "C"]:
+                raise ValueError(f"Dòng {i + 1} cần vai A, B hoặc C.")
+            r = cue(
+                seconds(a),
+                seconds(b),
+                txt,
+                t.item(i, 4).data(Qt.UserRole),
+                role,
+                status == "Đã duyệt",
+            )
+            r["id"] = int(t.item(i, 0).text())
+            if status.startswith("Needs Review"):
+                r["review"] = status
+            r["original"] = t.item(i, 3).toolTip()
+            lock = t.item(i, 0).data(Qt.UserRole)
+            if lock:
+                r.update(lock)
+            anchor = t.item(i, 1).data(Qt.UserRole)
+            if anchor:
+                r.update(anchor=anchor, pace=t.item(i, 2).data(Qt.UserRole))
+            out.append(r)
+        return out
+
+    def changed(self, item):
+        if item.column() in (1, 2):
+            self.table.blockSignals(True)
+            for col in (1, 2):
+                cell = self.table.item(item.row(), col)
+                cell.setData(Qt.UserRole, None)
+                cell.setToolTip("")
+            self.table.blockSignals(False)
+        if item.column() in (1, 2, 3, 5):
+            self.table.item(item.row(), 6).setText("Sửa")
+            self.color(item.row())
+
+    def color(self, only=None):
+        t = self.table
+        t.blockSignals(True)
+        for i in range(t.rowCount()) if only is None else [only]:
+            low = (
+                t.item(i, 4).data(Qt.UserRole) < self.m.ocr.conf.value()
+                and t.item(i, 6).text() != "Đã duyệt"
+            )
+            t.item(i, 3).setBackground(QColor("#72501c" if low else "#172335"))
+        t.blockSignals(False)
+
+    def search(self, *args):
+        self.table.clearSelection()
+        self.selection_changed()
+        for i in range(self.table.rowCount()):
+            self.table.setRowHidden(
+                i,
+                self.find.text().casefold()
+                not in self.table.item(i, 3).text().casefold(),
+            )
+
+    def replace(self):
+        key = self.find.text()
+        if key:
+            for i in range(self.table.rowCount()):
+                item = self.table.item(i, 3)
+                item.setText(item.text().replace(key, self.repl.text()))
+            self.find.clear()
+
+    def jump(self, play=False):
+        i = self.table.currentRow()
+        if i < 0:
+            return
+        try:
+            a, b = [seconds(self.table.item(i, k).text()) for k in (1, 2)]
+        except ValueError:
+            return
+        p = self.m.player
+        p.scrub(round(a * 1000))
+        p.stop_at = round(b * 1000) if play else None
+        if play:
+            p.start_play()
+
+    def add(self):
+        d = self.m.require()["duration"]
+        a = min(self.m.now(), max(0, d - 0.1))
+        rows = self.rows() + [cue(a, min(d, a + 3), "Lời thoại")]
+        self.fill(
+            [
+                dict(x, id=k)
+                for k, x in enumerate(sorted(rows, key=lambda r: r["start"]), 1)
+            ]
+        )
+
+    def modify(self, mode):
+        rows = self.rows()
+        i = self.index()
+        ids = self.selected() or [i]
+        if mode == "merge":
+            if len(ids) == 1:
+                ids.append(i + 1)
+            if ids != list(range(ids[0], ids[-1] + 1)) or ids[-1] >= len(rows):
+                raise ValueError("Chọn các dòng liên tiếp.")
+            group = [rows[k] for k in ids]
+            r = cue(
+                group[0]["start"],
+                max(x["end"] for x in group),
+                " ".join(x["text"] for x in group),
+                min(x["confidence"] for x in group),
+                group[0]["speaker"],
+            )
+            r["original"] = " ".join(x["original"] for x in group)
+            rows[ids[0] : ids[-1] + 1] = [r]
+        else:
+            r = rows[i]
+            words = r["text"].split()
+            if len(words) < 2:
+                raise ValueError("Cần ít nhất hai từ.")
+            n, ok = QInputDialog.getInt(
+                self, "Tách dòng", "Tách sau từ thứ", len(words) // 2, 1, len(words) - 1
+            )
+            if not ok:
+                return
+            mid = round(r["start"] + (r["end"] - r["start"]) * n / len(words), 3)
+            rows[i : i + 1] = [
+                dict(r, end=mid, text=" ".join(words[:n]), status="ocr"),
+                dict(r, start=mid, text=" ".join(words[n:]), status="ocr"),
+            ]
+        self.fill([dict(x, id=k) for k, x in enumerate(rows, 1)])
+
+    def approve(self, all_rows):
+        if all_rows and not self.m.ask(
+            "Bạn đã kiểm tra cả những dòng có độ tin cậy thấp?"
+        ):
+            return
+        for i in range(self.table.rowCount()) if all_rows else self.selected():
+            self.table.item(i, 6).setText("Đã duyệt")
+        self.color()
+
+    def chat_txt(self):
+        from .chat_txt import launch
+
+        launch(self)
+
+    def write_txt(self):
+        from core.subtitle_manager import transcript_txt
+
+        rows = self.rows()
+        validate(rows, self.m.require()["duration"])
+        p = QFileDialog.getSaveFileName(
+            self, "Xuất TXT", str(available_file(Path(self.m.output.path.text()) / (film_from_window(self.m) + "_transcript.txt"))), "TXT (*.txt)"
+        )[0]
+        if p:
+            if not p.lower().endswith(".txt"):
+                p += ".txt"
+            store.fresh(p)
+            transcript_txt(p, rows)
+            store.remember(p)
+            self.m.status.setText(f"Đã xuất {len(rows)} dòng • {Path(p).name}")
+
+    def load(self, txt=False):
+        d = self.m.require()["duration"]
+        p = QFileDialog.getOpenFileName(
+            self, "Nhập TXT" if txt else "Nhập SRT", "", "*.txt" if txt else "*.srt"
+        )[0]
+        if p and txt:
+            from core.subtitle_manager import read_txt
+
+            header = Path(p).read_text("utf-8-sig").lstrip()
+            if header.startswith(("MÃ YÊU CẦU", "YÊU CẦU VIETCHECK V6")):
+                raise ValueError(
+                    "Đây là TXT yêu cầu. Cần kết quả đúng định dạng V6 | số ID."
+                )
+            from .chat_txt import is_result
+            if is_result(header):
+                from .chat_txt import parse
+
+                original = self.rows()
+                validate(original, d)
+                self.suggest(
+                    original,
+                    parse(original, Path(p).read_text("utf-8-sig")),
+                    "VietCheck TXT • ChatGPT",
+                )
+                return
+            if "-->" not in header or any(
+                "-->" in l and "|" in l for l in header.splitlines()
+            ):
+                from core.no_ids import update
+
+                rows = update(header, self.rows())
+            else:
+                rows = read_txt(p)
+            validate(rows, d)
+            old = self.rows()
+            if old and not self.m.ask(
+                "Thay bảng hiện tại bằng lời thoại TXT? Có thể hoàn tác."
+            ):
+                return
+            self.m.show_rows(rows)
+            if old:
+                self.snapshot = old
+                self.undo_button.setEnabled(True)
+            return
+        if p:
+            rows = read_srt(p)
+            span = self.m.ocr.read_span()
+            if span:
+                from core.reading_range import clip_rows
+
+                rows = clip_rows(rows, span)
+            validate(rows, d)
+            self.m.workspace.send(rows)
+
+    def import_rows(self, rows):
+        from core.transcript_cleanup import symbol_noise
+
+        kept = [r for r in rows if not symbol_noise(r["text"])]
+        if not kept:
+            raise ValueError("Không có lời thoại hợp lệ sau khi lọc ký hiệu.")
+        self.m.show_rows(kept)
+        if len(kept) != len(rows):
+            self.snapshot = rows
+            self.undo_button.setEnabled(True)
+            self.receipt.setText(
+                f"Đã lọc {len(rows) - len(kept)} dòng trên 60% ký hiệu lạ • Có thể hoàn tác"
+            )
+
+    def write(self):
+        rows = self.rows()
+        validate(rows, self.m.require()["duration"])
+        p = QFileDialog.getSaveFileName(
+            self, "Xuất SRT", str(available_file(Path(self.m.output.path.text()) / (film_from_window(self.m) + "_transcript.srt"))), "SRT (*.srt)"
+        )[0]
+        if p and p.lower().endswith(".srt"):
+            store.fresh(p)
+            srt(p, rows)
+            store.remember(p)
+            self.m.status.setText(f"Đã xuất {len(rows)} dòng • {Path(p).name}")

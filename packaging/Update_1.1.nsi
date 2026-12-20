@@ -1,0 +1,45 @@
+Unicode true
+Name "Vietnamese Subtitle AI Dubber Pro 1.1"
+OutFile "..\dist\VietnameseSubtitleAIDubberPro_Update_1.1.exe"
+RequestExecutionLevel user
+InstallDir "$LOCALAPPDATA\Programs\VietnameseSubtitleAIDubberPro"
+Icon "..\assets\app.ico"
+Caption "Vietnamese Subtitle AI Dubber Pro 1.1"
+Page instfiles
+Function .onInit
+  IfFileExists "$INSTDIR\VietnameseSubtitleAIDubberPro.exe" 0 missing
+  IfFileExists "$INSTDIR\_internal\app\import_video_tab.py" 0 missing
+  IfFileExists "$INSTDIR\_internal\core\ocr_engine.py" 0 missing
+  IfFileExists "$INSTDIR\_internal\bin\ffmpeg.exe" 0 missing
+  MessageBox MB_OKCANCEL "Hãy lưu dự án, dừng quét và đóng ứng dụng trước khi nhấn OK. Bản 1.1 sửa xem trước AV1, chọn vùng và gộp chữ trùng." IDOK proceed
+  Abort
+  missing:
+    MessageBox MB_OK "Không tìm thấy ứng dụng gốc. Vui lòng cài Vietnamese Subtitle AI Dubber Pro 1.0 trước."
+    Abort
+  proceed:
+FunctionEnd
+Section
+  SetOverwrite on
+  ClearErrors
+  SetOutPath "$INSTDIR\_internal\core"
+  File "..\core\frame_stream.py"
+  File "..\core\continuity.py"
+  File "..\core\video_reader.py"
+  File "..\core\subtitle_detector.py"
+  IfErrors failed
+  SetOutPath "$INSTDIR\_internal\app"
+  File "..\app\main_window.py"
+  File "..\app\import_video_tab.py"
+  File "..\app\subtitle_ocr_tab.py"
+  File "..\app\subtitle_editor_tab.py"
+  IfErrors failed
+  SetOutPath "$INSTDIR"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\VietnameseSubtitleAIDubberPro" "DisplayVersion" "1.1"
+  MessageBox MB_YESNO "Đã cập nhật lên 1.1. Mở ứng dụng ngay?" IDNO done
+  Exec '"$INSTDIR\VietnameseSubtitleAIDubberPro.exe"'
+  Goto done
+  failed:
+    MessageBox MB_OK "Cập nhật chưa hoàn tất. Đóng ứng dụng rồi chạy lại bản cập nhật."
+    Abort
+  done:
+SectionEnd

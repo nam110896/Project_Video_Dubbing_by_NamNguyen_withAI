@@ -1,0 +1,60 @@
+{
+  "en_vi": {
+    "url": "https://argos-net.com/v1/translate-en_vi-1_9.argosmodel",
+    "archive_sha256": "86957101aa4099aa9a1a7492e41987d938d3cf0fdaf4fb684c0797a9d567dd16",
+    "files": {
+      "sentencepiece.model": "fdd9ab486ca8ea060967105e30db7d8928729c78a67448711d2dd7c3153b37cd",
+      "README.md": "d8edb49d2a6f031a7c31eb94fe2e745c60ab573d76243bbc2ff759fda5a7dc02",
+      "metadata.json": "4e30b185a4eb8b4cebb706f08bfd8999ae93a0ba232cdcc23d01a4f535acd140",
+      "model/shared_vocabulary.json": "33b19841fdf4e381982c610258ca698072d7593435b86bd9051813e039d63fe8",
+      "model/model.bin": "32e13c96db538f77fc7773596de75b1b4ca5e3f933a26c2cf67311f4c16ff9c8",
+      "model/config.json": "970e93165032234327dedcfe8b3b3b2dbd270fa74691d1c452613f0da1dc4a10"
+    }
+  },
+  "ja_en": {
+    "url": "https://argos-net.com/v1/translate-ja_en-1_1.argosmodel",
+    "archive_sha256": "623e3477959a815eb0a5ef53e09079ae8f1f9d3bbcd230473baf28c03fb83335",
+    "files": {
+      "sentencepiece.model": "af3f880c259f55c62ed6c77c1ebc3cf46d6a95cc7cd8e9fcc78ee75417b987ef",
+      "README.md": "7c90a273d8866a3039d083d1cb6968497273c8fa6a33d94f7525bc560d268187",
+      "metadata.json": "a1becb19cb8abfc25d15bd8978cf543215c596876fb4b6d5c2c2a50949ece416",
+      "model/shared_vocabulary.txt": "8e6872bdfa55e2d91334ec5cd24eb6dab86033129639b940c60cd955b0f7a8a7",
+      "model/model.bin": "5d2ac0b0e427aa368b635812853a70b09976d2318bf889a9327488968b501c83"
+    }
+  },
+  "ko_en": {
+    "url": "https://argos-net.com/v1/translate-ko_en-1_1.argosmodel",
+    "archive_sha256": "6da8f3db6ca40f42b1875570a1c06856f6e17c7ef62845d85de217ba548c1471",
+    "files": {
+      "sentencepiece.model": "98506598307754afd153041193f46cf8b07c5dadbd5ffbebf67ef1c45ffbe74b",
+      "README.md": "e4b3c19dbbbe7d561fed57d4a46641783321b6649aa7674b689e5265f68999f1",
+      "metadata.json": "be98a5192f6e985982d0c11a08b861ad2448efa82443e06e539b4e1d9320142b",
+      "model/shared_vocabulary.txt": "05967edbd8dd99ab2710dd102d0d17902ccdb23b1ba333884618052fd6075bfe",
+      "model/model.bin": "30170587ac837b737a749d4f821feb0925937cc9cbbedcf6aed07b9cf974f6ad"
+    }
+  },
+  "zh_en": {
+    "url": "https://argos-net.com/v1/translate-zh_en-1_9.argosmodel",
+    "archive_sha256": "62e7af5a3a48b530e47b7b3e5c78c2de79073ecd815750d2bf3ab35b4a67da2d",
+    "files": {
+      "sentencepiece.model": "72600ea476b3e3b76763919c3a30ef5104d9b473b19567d45251f56034264f54",
+      "README.md": "1bb7a1261520b8f7d1f94b7fd108c0ccfd7333a3e40a2256df274df0a2ff1cc8",
+      "metadata.json": "e42259bbbec6cd09ecd16d97d614bebbf1e7351130c6970fe77a2f1ed7f99cca",
+      "model/shared_vocabulary.json": "c980413009e8041fc42c81730ad4b72ab6cb1313b3b89b1ced261fe5e177b024",
+      "model/model.bin": "edd8c8a6863d36959613ff291074627a1635fab2f51b872ef437e924d238921a",
+      "model/config.json": "b28e3136fc7a103e29585c10c8124849fb01d649531f58e00cbe240111560cd7"
+    }
+  },
+  "zt_en": {
+    "url": "https://argos-net.com/v1/translate-zt_en-1_9.argosmodel",
+    "archive_sha256": "a9ea826d801f059dd47f1f47b6c1dc9d762519a80ea3afd2a982130a42a25486",
+    "files": {
+      "sentencepiece.model": "72600ea476b3e3b76763919c3a30ef5104d9b473b19567d45251f56034264f54",
+      "README.md": "c2de73306c1da80003b251a6542d33b3cbc9cec8656732b01f0c25f6fa1b846a",
+      "metadata.json": "02610e1045d98b81fd0e5635862920daa429a02fb2bbcac2ab352aab33751fb0",
+      "model/shared_vocabulary.json": "c980413009e8041fc42c81730ad4b72ab6cb1313b3b89b1ced261fe5e177b024",
+      "model/model.bin": "edd8c8a6863d36959613ff291074627a1635fab2f51b872ef437e924d238921a",
+      "model/config.json": "b28e3136fc7a103e29585c10c8124849fb01d649531f58e00cbe240111560cd7"
+    }
+  }
+}

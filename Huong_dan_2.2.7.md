@@ -1,0 +1,1 @@
+Đóng bản 2.2.6 sau khi lưu dự án. Chạy bản cập nhật 2.2.7. Trong Biên tập, chọn Tạo thẳng MP4. Nút dùng giọng, mức trộn và tùy chọn xuất MP4 thông thường của phim. PROCESS TO MP4 vẫn có cấu hình từng bước riêng.

@@ -1,0 +1,385 @@
+from .widgets import *
+from tts.multi import VIE, EDGE, SAMPLE, voices
+from tts.tts_cache import plan
+from tts.voice_manager import generate
+from core.reading_range import parse_skip
+from PySide6.QtWidgets import QSpinBox
+
+
+class Settings(Page):
+    def __init__(self, m):
+        super().__init__(m)
+        title(self.box, "Cài đặt")
+        row(
+            self.box,
+            btn("Lưu", self.save, True),
+            btn("Đặt làm mặc định", self.make_default),
+            btn("Khôi phục mặc định gốc", lambda: m.workspace.reset()),
+        )
+        self.box.addWidget(
+            label(
+                "Lưu áp dụng cho phim hiện tại. Đặt làm mặc định dùng cho phim mới. Phim cũ giữ cấu hình riêng."
+            )
+        )
+        self.links = []
+        self.checks = {}
+        title(self.box, "Giọng đọc và âm lượng")
+        self.worker_control=QSpinBox()
+        self.worker_control.setRange(1,10)
+        self.worker_control.valueChanged.connect(m.studio.workers.setValue)
+        self.worker_info=label("")
+        self.worker_list=label("")
+        self.form(
+            ("Bộ đọc", self.bind(m.studio.backend)),
+            *[("Vai " + k, self.bind(w)) for k, w in m.studio.voices.items()],
+            ("Số câu song song", self.worker_control),
+            ("VieNeu • chế độ", self.bind(m.studio.nano_mode)),
+        )
+        self.box.addWidget(self.worker_info)
+        self.box.addWidget(self.worker_list)
+        self.box.addWidget(btn("Xem các chế độ trong Property",lambda: m.tabs.setCurrentIndex(m.property_index)))
+        row(
+            self.box,
+            label("Tốc độ"),
+            self.bind(m.studio.rate),
+            label("Nghỉ cuối câu (s)"),
+            self.bind(m.pause),
+        )
+        title(self.box,"Xuất MP4 • Auto Process và xuất thủ công")
+        self.mp4_mode=self.bind(m.output.mp4_mode)
+        self.form(("Chế độ xuất MP4",self.mp4_mode))
+        self.mix_hint=label("")
+        self.box.addWidget(self.mix_hint)
+        self.normal_mix=QWidget()
+        form=QFormLayout(self.normal_mix)
+        form.setContentsMargins(0,0,0,0)
+        self.mix_mode=self.bind(m.mixer.mode)
+        form.addRow("Trộn âm",self.mix_mode)
+        self.mix_levels={}
+        for k, name in zip(
+            ("voice", "original", "dialog", "music"),
+            ("Giọng Việt", "Tổng gốc", "Hội thoại", "Nhạc và hiệu ứng"),
+        ):
+            self.mix_levels[k]=self.bind(m.mixer.percent[k])
+            form.addRow(name + " (%)", self.mix_levels[k])
+        form.addRow(btn("Mở tab Trộn âm để chỉnh chi tiết",lambda:m.tabs.setCurrentIndex(4)))
+        self.box.addWidget(self.normal_mix)
+        title(self.box, "Vùng lấy phụ đề và OCR")
+        self.form(
+            ("Ngôn ngữ / OCR", self.bind(m.ocr.engine)),
+            ("Tần suất", self.bind(m.ocr.fps)),
+            ("Tin cậy", self.bind(m.ocr.conf)),
+            ("Bỏ đầu", self.bind(m.ocr.intro)),
+            ("Bỏ cuối", self.bind(m.ocr.outro)),
+            ("AI chuyên sâu", self.bind(m.deep_model)),
+        )
+        self.rect = [number(0, 100, 0, 0.5, 2) for _ in range(4)]
+        row(
+            self.box,
+            *[
+                x
+                for n, w in zip(("Trái", "Trên", "Phải", "Dưới"), self.rect)
+                for x in (label(n + " %"), w)
+            ],
+        )
+        row(
+            self.box,
+            btn("Áp dụng vùng", self.apply_roi),
+            btn("Vẽ vùng / vùng né", lambda: m.tabs.setCurrentIndex(0)),
+        )
+        title(self.box, "Các bước xử lý")
+        for k, title_ in [
+            ("first", "Thanh lọc trước AI"),
+            ("ai", "AI sửa OCR cục bộ"),
+            ("polish", "Qwen • Việt → Việt sau duyệt AI hoặc dịch tự động (thêm một lượt)"),
+            ("second", "Thanh lọc sau AI"),
+            ("send", "Chuyên sâu • Gửi sang Biên tập"),
+            ("render", "Auto Process • Tạo giọng và xuất MP4"),
+            ("mix", "Biên tập • Trộn với âm gốc"),
+            ("mp4", "Biên tập • Xuất MP4 sau khi tạo giọng"),
+        ]:
+            w = self.checks[k] = QCheckBox(title_)
+            w.setChecked(k != "polish")
+            self.box.addWidget(w)
+        self.box.addWidget(
+            label(
+                "Ba mục đầu áp dụng cho quét chuyên sâu và Auto Process. Khi Process Language đọc ngoại ngữ, bước dịch vẫn chạy. Luôn kiểm tra mốc thời gian."
+            )
+        )
+        title(self.box, "Xuất video")
+        self.folder_edit=self.bind(m.output.path)
+        self.form(
+            ("Thư mục", self.folder_edit),
+            ("Khung hình", self.bind(m.encode.resolution)),
+            ("FPS", self.bind(m.encode.fps)),
+            ("Encoder", self.bind(m.encode.codec)),
+            ("Video kb/s", self.bind(m.encode.video)),
+            ("Âm thanh kb/s", self.bind(m.encode.audio)),
+        )
+        row(
+            self.box,
+            btn("Chọn thư mục", m.output.select),
+            btn("Lưu", self.save, True),
+            btn("Đặt làm mặc định", self.make_default),
+        )
+        m.output.mp4_mode.currentIndexChanged.connect(self.update_export)
+        self.checks["render"].toggled.connect(self.update_export)
+        self.reload()
+        self.box.addStretch()
+
+    def update_export(self,*_):
+        quick=self.m.output.mp4_mode.currentIndex()==1
+        self.normal_mix.setEnabled(not quick)
+        self.normal_mix.setVisible(not quick)
+        self.checks["mix"].setEnabled(not quick)
+        mode="Nhanh" if quick else "Bình thường"
+        self.checks["render"].setText("Auto Process • Tạo giọng và xuất MP4 "+mode)
+        hint=("Nhanh • Tự ghép âm gốc 50% và giọng lồng 100%. Không cần chỉnh trộn âm."
+              if quick else "Bình thường • Chỉnh cách trộn và âm lượng bên dưới. Auto Process dùng các mức đã chọn.")
+        if not self.checks["render"].isChecked():
+            hint+="\nAuto Process đang dừng ở Biên tập. Bật Tạo giọng và xuất MP4 để xuất tự động."
+        self.mix_hint.setText(hint)
+        self.m.ocr.show_rate()
+
+
+    def bind(self, w):
+        if isinstance(w, QComboBox):
+            c = combo([])
+
+            def sync(*a):
+                c.blockSignals(True)
+                c.clear()
+                c.setEditable(w.isEditable())
+                c.addItems([w.itemText(i) for i in range(w.count())])
+                c.setCurrentText(w.currentText())
+                c.blockSignals(False)
+
+            c.currentTextChanged.connect(w.setCurrentText)
+            w.currentTextChanged.connect(sync)
+        elif isinstance(w, QLineEdit):
+            c = QLineEdit()
+            c.textChanged.connect(w.setText)
+            w.textChanged.connect(c.setText)
+            sync = lambda: c.setText(w.text())
+        else:
+            c = QSpinBox() if isinstance(w, QSpinBox) else QDoubleSpinBox()
+            c.setRange(w.minimum(), w.maximum())
+            c.setSingleStep(w.singleStep())
+            c.valueChanged.connect(w.setValue)
+            w.valueChanged.connect(c.setValue)
+            sync = lambda: c.setValue(w.value())
+        self.links.append(sync)
+        sync()
+        return c
+
+    def state(self):
+        return {k: w.isChecked() for k, w in self.checks.items()}
+
+    def restore(self, state):
+        for k, w in self.checks.items():
+            w.setChecked(state.get(k, k != "polish"))
+        self.reload()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.reload()
+
+    def refresh_workers(self):
+        from core.performance18 import LOCAL, ENGINES, current, engine_workers
+        s=self.m.studio
+        policy=current()
+        self.worker_control.blockSignals(True)
+        self.worker_control.setValue(s.workers.value())
+        self.worker_control.blockSignals(False)
+        self.worker_control.setEnabled(s.backend.currentText() not in LOCAL)
+        self.worker_control.setToolTip(s.workers.toolTip())
+        self.worker_info.setText(s.worker_note.text())
+        self.worker_list.setText("Dự kiến theo bộ đọc (các vai dùng chung) • "+"   |   ".join(
+            f"{k} {engine_workers(k,policy,s.worker_counts.get(k,1))}" for k in ENGINES))
+
+    def reload(self):
+        self.update_export()
+        self.m.studio.refresh_workers()
+        self.refresh_workers()
+        for sync in self.links:
+            sync()
+        for w, x in zip(self.rect, self.m.player.view.roi):
+            w.setValue(x * 100)
+        self.initial = [w.value() for w in self.rect]
+
+    def apply_roi(self):
+        l, t, r, b = [w.value() / 100 for w in self.rect]
+        if not (l < r and t < b) or (l, t, r, b) == (0, 0, 1, 1):
+            raise ValueError("Chọn vùng chữ nhỏ hơn toàn ảnh và kiểm tra bốn cạnh.")
+        self.m.importer.set_roi((l, t, r, b), True)
+        self.initial = [w.value() for w in self.rect]
+
+    def save(self):
+        m = self.m
+        if [w.value() for w in self.rect] != self.initial:
+            self.apply_roi()
+        for w in (m.ocr.intro, m.ocr.outro):
+            parse_skip(w.text())
+        if m.video:
+            m.ocr.read_span()
+        if not m.workspace.flush(True):
+            raise ValueError("Chưa lưu được thiết lập.")
+        m.status.setText("Đã lưu cài đặt")
+
+    def make_default(self):
+        self.save()
+        ws = self.m.workspace
+        ws.profile.setCurrentText("default")
+        ws.store()
+        ws.flush(True)
+
+    def allow(self, cfg):
+        return True
+
+
+class Audition(Page):
+    def __init__(self, m):
+        super().__init__(m)
+        title(self.box, "Thử giọng tiếng Việt")
+        self.sample = QLineEdit(SAMPLE)
+        self.box.addWidget(self.sample)
+        self.kind = combo([VIE, "Piper", EDGE])
+        self.voice = combo([])
+        self.role = combo(["A", "B", "C"])
+        self.form(("Bộ đọc", self.kind), ("Giọng", self.voice))
+        self.kind.currentTextChanged.connect(self.refresh)
+        self.note = label("")
+        self.box.addWidget(self.note)
+        row(
+            self.box,
+            btn("Nghe thử", self.listen, True),
+            btn("Dừng phát", m.listen.stop),
+            btn("Câu mẫu", lambda: self.sample.setText(SAMPLE)),
+            btn("Đọc SRT/TXT → WAV", self.read_file),
+        )
+        row(
+            self.box,
+            label("Vai"),
+            self.role,
+            btn("Dùng cho vai này", self.use),
+            btn("Mặc định toàn app", self.default),
+        )
+        self.box.addWidget(
+            label(
+                "Khi đổi bộ đọc, cả ba vai dùng chung bộ đọc mới. Nút mặc định đặt cùng giọng cho ba vai. Có thể chỉnh riêng trong Cài đặt."
+            )
+        )
+        self.refresh()
+        self.box.addStretch()
+
+    def refresh(self, *a):
+        kind = self.kind.currentText()
+        names = voices(kind)
+        self.voice.clear()
+        self.voice.addItems(names)
+        self.note.setText(
+            "Ngoại tuyến • " + str(len(names)) + " giọng"
+            if kind in (VIE, "Piper")
+            else "Trực tuyến • không cần API key"
+            if kind == EDGE
+            else "Chọn bộ đọc và cấu hình trong Giọng AI trước khi thử."
+        )
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        k = self.m.studio.backend.currentText()
+        if k in (VIE, "Piper", EDGE):
+            self.kind.setCurrentText(k)
+        self.refresh()
+        self.voice.setCurrentText(self.m.studio.voices["A"].currentText())
+
+    def use(self, all_roles=False):
+        s = self.m.studio
+        name = self.voice.currentText()
+        if not name:
+            raise ValueError("Chưa chọn giọng.")
+        s.backend.setCurrentText(self.kind.currentText())
+        for k in "ABC" if all_roles else self.role.currentText():
+            s.voices[k].setCurrentText(name)
+        self.m.options.reload()
+        self.m.options.save()
+
+    def default(self):
+        self.use(True)
+        self.m.options.make_default()
+
+    def listen(self):
+        m = self.m
+        cfg = m.studio.cfg()
+        kind = self.kind.currentText()
+        text = self.sample.text().strip()
+        if not text or len(text) > 500:
+            raise ValueError("Nhập 1–500 ký tự.")
+        if kind not in (VIE, "Piper", EDGE) and kind != cfg["backend"]:
+            raise ValueError("Chọn bộ đọc trong Giọng AI trước.")
+        cfg.update(backend=kind, voices={"A": self.voice.currentText()})
+        if kind in (VIE, "Piper", EDGE):
+            cfg.update(pitch=0, price=0)
+        if not m.options.allow(cfg):
+            return
+        if kind in ("Azure", "Google") and not m.ask(
+            "Gửi câu thử đến dịch vụ trực tuyến có thể tính phí?"
+        ):
+            return
+        tasks, q = plan([dict(text=text, speaker="A")], cfg)
+        secret = m.studio.secret()
+        m.run(lambda j: generate(tasks, secret, j, m.stats, q["chars"])[0], m.play)
+
+    def read_file(self):
+        from core.subtitle_manager import read_txt
+        from pathlib import Path
+        import soundfile as sf
+        import numpy as np
+        import uuid
+        m = self.m
+        path = QFileDialog.getOpenFileName(self, "Chọn phụ đề để đọc", "", "Phụ đề (*.srt *.txt)")[0]
+        if not path:
+            return
+        rows = read_txt(path)
+        if not rows or any(not r["text"] or r["end"] <= r["start"] for r in rows):
+            raise ValueError("Kiểm tra lời thoại và timestamp.")
+        cfg = m.studio.cfg()
+        cfg.update(backend=self.kind.currentText(), voices={k:self.voice.currentText() for k in "ABC"}, pitch=0, price=0)
+        tasks, q = plan(rows, cfg)
+        from core.export_names import available_file
+        out = QFileDialog.getSaveFileName(self, "Lưu WAV đọc tuần tự (không căn thời gian video)", str(available_file(Path(path).with_name(Path(path).stem + "_voice.wav"))), "WAV (*.wav)")[0]
+        if not out:
+            return
+        out = Path(out)
+        if out.suffix.lower() != ".wav":
+            out = out.with_suffix(".wav")
+        if out.exists():
+            raise ValueError("Chọn tên WAV mới để tránh ghi đè.")
+        def work(j):
+            paths = generate(tasks, {}, j, m.stats, q["chars"], m.retry_keys)
+            temporary = out.with_name(uuid.uuid4().hex + ".wav")
+            # Stream one cue at a time, standard 24 kHz, mono, with 250 ms pause.
+            try:
+                with sf.SoundFile(str(temporary), "w", samplerate=24000, channels=1, subtype="PCM_16") as f:
+                    for i, p in enumerate(paths):
+                        j.check()
+                        audio, sr = sf.read(str(p), dtype="float32", always_2d=True)
+                        audio = audio.mean(axis=1)
+                        if sr != 24000:
+                            converted = temporary.with_suffix(".resample.wav")
+                            try:
+                                j.run(["-i",p,"-ar",24000,"-ac",1,converted])
+                                audio, _ = sf.read(str(converted), dtype="float32")
+                            finally:
+                                converted.unlink(missing_ok=True)
+                        f.write(audio)
+                        if i+1 < len(paths):
+                            f.write(np.zeros(6000,dtype="float32"))
+                j.check()
+                store.fresh(out)
+                temporary.replace(out)
+                store.remember(out)
+                return out
+            finally:
+                temporary.unlink(missing_ok=True)
+        m.run(work, m.play)
