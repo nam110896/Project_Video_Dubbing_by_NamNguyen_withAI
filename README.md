@@ -18,22 +18,30 @@ synthesizing Vietnamese narration, synchronizing speech, and exporting dubbed MP
 - Quick and normal MP4 export, audio mixing, video trimming and merger.
 - Google Drive for desktop delivery, per-machine Property diagnostics and Auto Optimize.
 
-## 2. Install and upgrade
+## 2. Download & install (Windows 10/11, 64-bit)
 
-On an existing **2.2.6–2.2.24** installation:
+### New installation — Full Setup (recommended)
 
-1. Save the current project, pause active work, and close the app.
-2. Download [VietnameseSubtitleAIDubberPro_Update_2.2.25.exe](releases/v2.2.25/VietnameseSubtitleAIDubberPro_Update_2.2.25.exe).
-3. Run the updater. Reopen the app and verify version 2.2.25.
+1. Open [GitHub Releases](https://github.com/nam110896/Project_Video_Dubbing_by_NamNguyen_withAI/releases).
+2. Under **Assets**, download the latest published `VietnameseSubtitleAIDubberPro_Full_Setup_<version>.exe`.
+3. Run the installer and open Video Dubber Pro from the Start menu.
 
-The supported default installation directory is
-%LOCALAPPDATA%\Programs\VietnameseSubtitleAIDubberPro. The small updater
-needs its installed runtime and models. On a new PC, use the newly assembled
-VietnameseSubtitleAIDubberPro_Full_Setup_2.2.25.exe release asset (or the
-original baseline installer chain described in [Windows installation](docs/INSTALL_WINDOWS.md)).
-See the [Releases](https://github.com/nam110896/Project_Video_Dubbing_by_NamNguyen_withAI/releases)
-page for large setup assets when published. Python, a terminal, and a separate FFmpeg
-installation are unnecessary for the packaged Windows app.
+Full Setup includes the application, Windows runtime, FFmpeg and the bundled
+offline OCR and voice models. No previous version, Python or terminal is needed.
+
+**Availability:** Full Setup 2.2.25 has been built but has not yet been uploaded
+to GitHub Releases. Until the asset is published, obtain the standalone
+installer from the project owner. The small Update EXE is not a fresh installer.
+
+### Existing installation — optional small update
+
+For an existing 2.2.6–2.2.24 installation, save your project, close the app,
+and run [Update 2.2.25](releases/v2.2.25/VietnameseSubtitleAIDubberPro_Update_2.2.25.exe).
+You may also install Full Setup over an existing installation after closing
+the app. Verify the version after installation.
+
+Default installation folder: `%LOCALAPPDATA%\\Programs\\VietnameseSubtitleAIDubberPro`.
+See [Windows installation](docs/INSTALL_WINDOWS.md) for details.
 
 ### Hardware
 
