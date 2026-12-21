@@ -8,8 +8,12 @@ from .export_names import publish_mp4, safe_name
 
 
 def export(video, rows, paths, opt, output, name, job, kind="mp4", project=None):
-    validate(rows, video["duration"])
     quick = kind=="mp4" and opt.get("quick_mp4",False)
+    if getattr(job,"standalone_track",False):
+        if not quick or rows or paths or not opt.get("track") or Path(opt["track"])!=job.track:
+            raise ValueError("Ghép trực tiếp cần MP4 Nhanh và đúng bản đọc đã kiểm tra.")
+    else:
+        validate(rows, video["duration"])
     if quick:
         # A per-export snapshot keeps the user's normal mix intact.
         from .quick24 import original_percent

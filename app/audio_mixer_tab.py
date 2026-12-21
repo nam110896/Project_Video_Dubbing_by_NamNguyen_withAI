@@ -83,7 +83,8 @@ class Mixer(Page):
 
     def activate(self, *args):
         if self.mode.currentIndex() == 0:
-            self.mode.setCurrentIndex(3)
+            timed=any(self.sender() is self.levels[k] for k in ("dialog","music"))
+            self.mode.setCurrentIndex(1 if timed else 3)
 
     def install(self):
         from core.separate import check_mdx, MODEL

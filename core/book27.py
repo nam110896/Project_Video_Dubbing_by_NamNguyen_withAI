@@ -94,14 +94,14 @@ def safe_dir(root, name=None):
 
 def create(root, title):
     root = safe_dir(root)
-    stem = "project-" + safe_name(title or "Sách")[:52].rstrip(" .")
+    stem = safe_name(title or "user")[:52].rstrip(" .") + "_read_project"
     for i in range(1, 10001):
         p = root / (stem if i == 1 else f"{stem} ({i})")
         try:
             p.mkdir()
         except FileExistsError:
             continue
-        for name in ("Voices", "Output", "Runs"):
+        for name in ("Voices", "Runs", "History", "Logs", "Cache"):
             safe_dir(p, name)
         return p
     raise ValueError("Không thể tạo tên dự án sách.")
@@ -143,7 +143,7 @@ def clean_options(settings):
     """Whitelist settings; never persist credentials or provider connection data."""
     defaults = dict(backend="VieNeu-TTS", voice="Minh Quân", rate=1.0, pitch=0.0,
                     price=0.0, dict="", local_model="", nano_steps=16,
-                    english="Piper • en_US-lessac-medium",shared=False,smart=True,worker_counts={}, sentence_pause=.18, paragraph_pause=.45, format="mp3")
+                    native_en=False,english="Piper • en_US-lessac-medium",shared=False,smart=True,worker_counts={}, sentence_pause=.18, paragraph_pause=.45, format="mp3")
     clean = {k: settings.get(k, v) for k,v in defaults.items()}
     if clean["backend"] not in ("Azure", "Google"):
         clean["price"] = clean["pitch"] = 0
@@ -161,7 +161,16 @@ def save(root, title, source, rows, split_key, settings):
     for name in (PROJECT, "source.txt", "transcript.json"):
         if linked(root/name):
             raise ValueError("Tệp dự án sách là liên kết.")
+    if "_read_project" in root.name:
+        manifest=root/"project.json"
+        if not manifest.exists() and not linked(manifest):
+            atomic(manifest,json.dumps(dict(format="VideoDubberBook/1",state=PROJECT,progress="progress.json")))
     atomic(root/PROJECT, json.dumps(state, ensure_ascii=False))
+    from tts.pronunciation import export_table
+    pauses={"chunk":"Liền","phrase":"Cụm","sentence":"Câu","paragraph":"Đoạn"}
+    cells=((str(i),r["text"],str(len(words(r["text"]))),pauses[r["pause"]],r.get("lang","vi").upper()) for i,r in enumerate(rows,1))
+    if linked(root/"transcript.txt"):raise ValueError("Transcript là liên kết.")
+    export_table(root/"transcript.txt",cells,settings.get("dict",""),suggestions=False)
     if not (root/"source.txt").exists() or (root/"source.txt").read_text("utf8") != source:
         atomic(root/"source.txt", source)
     atomic(root/"transcript.json", json.dumps(rows, ensure_ascii=False, indent=2))
@@ -180,7 +189,7 @@ def load(root):
     for row in obj["rows"]:
         if not isinstance(row, dict) or not isinstance(row.get("text"), str) or row.get("pause") not in ("chunk","phrase","sentence","paragraph"):
             raise ValueError("Đoạn văn lưu không hợp lệ.")
-    for name in ("Voices", "Output", "Runs"):
+    for name in ("Voices", "Runs", "History", "Logs", "Cache"):
         safe_dir(root, name)
     obj["settings"] = clean_options(obj["settings"])
     return obj
@@ -189,9 +198,11 @@ def load(root):
 def run_key(rows, settings):
     from .reader28 import english_cfg
     c = english_cfg(settings) if rows and all(r.get("lang")=="en" for r in rows) else cfg_for_voice(settings)
+    if not c.get("native_en"):c.pop("native_en",None)
     from tts.pronunciation import rules
     pattern, replace = rules(settings.get("dict", ""))
     changes = [(i,pattern.sub(replace,r["text"])) for i,r in enumerate(rows) if pattern.search(r["text"])]
+    if settings.get("native_en") and any(r.get("lang")=="en" for r in rows):c["native_en"]=True
     if changes: c["pronunciation30"] = changes
     # Performance and pricing do not change audio identity.
     c.pop("price")
@@ -218,7 +229,12 @@ def read_run(root, rows, settings):
 def save_run(path, **data):
     if linked(path):
         raise ValueError("Mốc đọc sách là liên kết.")
-    atomic(path, json.dumps(dict(schema=1, updated=time.time(), **data), ensure_ascii=False))
+    payload=json.dumps(dict(schema=1, updated=time.time(), run=path.stem, **data), ensure_ascii=False)
+    atomic(path,payload)
+    root=path.parent.parent
+    if not linked(root/"progress.json"):atomic(root/"progress.json",payload)
+    log=safe_dir(root,"Logs")/"last.json"
+    if not linked(log):atomic(log,payload)
 
 
 def cached_tasks(root, rows, settings, job=None):
@@ -370,6 +386,22 @@ def synthesize(root, title, rows, settings, secret, job, stats, export_only=Fals
         if export_only and quote["ready"] != len(rows):
             raise ValueError("Chưa đủ đoạn đọc. Bấm Tạo giọng AI hoặc Tiếp tục.")
         save_run(marker, status="generating", total=len(rows), ready=quote["ready"])
+        # Atomic WAVs are authoritative after a crash. Persist a compact count
+        # periodically instead of walking all completed files on every update.
+        from collections import Counter
+        counts=Counter(p for p,_,_ in tasks)
+        pending={p:n for p,n in counts.items() if not valid(p)}
+        ready=len(rows)-sum(pending.values())
+        previous=getattr(job,"created",None)
+        last=time.monotonic()
+        def checkpoint(path):
+            nonlocal ready,last
+            if previous:previous(path)
+            ready+=pending.pop(path,0)
+            if time.monotonic()-last>=2 or not pending:
+                save_run(marker,status="generating",total=len(rows),ready=ready)
+                last=time.monotonic()
+        job.created=checkpoint
         job.report = lambda f,msg: report(.02+.77*f, "Đọc sách • "+msg)
         paths, skipped = ([p for p,_,_ in tasks],[]) if export_only else read_with_skips(tasks,rows,secret,job,stats,quote["chars"])
         missing=set(skipped)
@@ -380,7 +412,7 @@ def synthesize(root, title, rows, settings, secret, job, stats, export_only=Fals
         job.check()
         save_run(marker, status="merging", total=len(rows), ready=len(rows))
         job.report = report
-        result = join_audio(paths, spoken, settings, safe_dir(root,"Output"), title, job)
+        result = join_audio(paths, spoken, settings, safe_dir(root), (title.strip() or "user")+"_read", job)
         if details:atomic(result.with_name(result.name+".skipped.txt"),"\n".join(details)+"\n")
         save_run(marker, status="complete", total=len(rows), ready=len(spoken), output=result.name,skipped=skipped)
         return result
@@ -393,4 +425,46 @@ def synthesize(root, title, rows, settings, secret, job, stats, export_only=Fals
             pass  # Valid WAVs still provide the true checkpoint.
         raise
     finally:
+        if "previous" in locals():job.created=previous
         job.report = report
+
+def edit_rows(rows, selected, merge):
+    ids=sorted(set(selected))
+    if not ids or ids[0]<0 or ids[-1]>=len(rows):raise ValueError("Chọn dòng trong bảng.")
+    if not merge:
+        remove=set(ids)
+        return [r for i,r in enumerate(rows) if i not in remove]
+    if len(ids)<2 or ids[-1]-ids[0]+1!=len(ids):raise ValueError("Chọn ít nhất hai dòng liên tiếp.")
+    text=" ".join(rows[i]["text"].strip() for i in ids)
+    if len(words(text))>MAX_WORDS:raise ValueError(f"Có {len(words(text))} chữ. Chọn ít dòng hơn để gộp tối đa 15 chữ.")
+    langs={rows[i].get("lang","vi") for i in ids}
+    merged=dict(text=text,pause=rows[ids[-1]]["pause"],lang=langs.pop() if len(langs)==1 else "auto")
+    return rows[:ids[0]]+[merged]+rows[ids[-1]+1:]
+
+def expand(rows):
+    from .reader28 import language_parts
+    result=[]
+    for row in rows:
+        if row.get("lang")!="auto":
+            result.append(row)
+            continue
+        parts=list(language_parts(row["text"]))
+        if not parts:raise ValueError("Kiểm tra dòng ghép VI/EN.")
+        for i,(lang,text) in enumerate(parts):
+            result.append(dict(lang=lang,text=text,pause=row["pause"] if i==len(parts)-1 else "chunk"))
+    return result
+
+def cleanable(root):
+    root=Path(root)
+    if linked(root) or not (root/PROJECT).is_file():return []
+    for marker in safe_dir(root,"Runs").glob("*.json"):
+        if linked(marker) or json.loads(marker.read_text("utf8")).get("status")!="complete":return []
+    return [p for p in safe_dir(root,"Voices").glob("*.wav")
+            if re.fullmatch(r"[a-f0-9]{64}\.wav",p.name) and not linked(p) and p.is_file()]
+
+def cancel_run(marker):
+    if linked(marker):raise ValueError("Mốc sách là liên kết.")
+    marker.unlink(missing_ok=True)
+    mirror=marker.parent.parent/"progress.json"
+    if mirror.is_file() and not linked(mirror) and json.loads(mirror.read_text("utf8")).get("run")==marker.stem:
+        atomic(mirror,json.dumps(dict(status="cancelled",updated=time.time())))

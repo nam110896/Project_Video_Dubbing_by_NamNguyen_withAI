@@ -17,6 +17,11 @@ def wait(app,w):
     assert not w.errors, list(map(str,w.errors))
 
 
+@pytest.fixture(autouse=True)
+def isolated_workspace(tmp_path,monkeypatch):
+    from app import workspace
+    monkeypatch.setattr(workspace,"DATA",tmp_path/"data")
+
 def open_window(app,clip,tmp_path):
     w=Window()
     w.errors=[]

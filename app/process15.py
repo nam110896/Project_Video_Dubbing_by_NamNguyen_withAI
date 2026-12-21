@@ -24,7 +24,6 @@ TITLES = dict(
     export="Xuất",
     trim="Cắt video",
     merge="Ghép video",
-    drive="Tải lên Drive",
     extract="Lấy phụ đề",
     analyze="Phân tích vùng",
 )
@@ -114,8 +113,6 @@ def refresh(m, selected=None):
                 name += f" • {cfg['rate']}×"
         if mode == "export":
             name += " " + d["args"]["kind"].upper()
-        if mode == "drive":
-            name += " • " + Path(d["args"]["file"]).name
         if d.get("uid"):
             try:
                 info = json.loads(
@@ -305,7 +302,7 @@ def resume(m, chosen=None):
 
         return voice(m, p)
     a = d["args"]
-    if mode not in ("trim", "merge", "drive", "lab"):
+    if mode not in ("trim", "merge", "lab"):
         current = m.editor.rows()
         if current != d["rows"]:
             if not m.ask(
@@ -387,7 +384,5 @@ def resume(m, chosen=None):
             m.cutter.execute(**a)
         elif mode == "merge":
             m.merger.execute(a["args"])
-        elif mode == "drive":
-            m.cloud.retry_upload(a["file"])
     finally:
         m.restarting = None

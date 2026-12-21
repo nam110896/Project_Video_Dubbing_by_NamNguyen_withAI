@@ -37,8 +37,6 @@ def describe(m, delivery=None):
         mix = (f"Nhanh • âm gốc {m.output.quick_original_pct.value()}%, giọng Việt 100%"
                if quick else "Bình thường • " + ", ".join(f"{title} {m.mixer.percent[k].value()}%" for k,title in (("original","Gốc"),("voice","Giọng Việt"),("dialog","Hội thoại"),("music","Nhạc"))))
         output = f"{m.studio.backend.currentText()} / {m.studio.voices['A'].currentText()} • {m.studio.rate.value():.2f}× • {mix}"
-        delivery = m.cloud.delivery(True) if delivery is None else delivery
-        output += " • Drive: " + ("Bật" if delivery["upload"] else "Tắt")
     return (f"OCR: {engine} • {o.rate_label()} • tin cậy {o.conf.value():.2f}\n"
             f"Vùng chữ (trái/trên/phải/dưới): {region}\n"
             f"Bỏ đầu/cuối: {start} / {end} • AI: {model}\n{filters}\n{output}")
@@ -63,7 +61,7 @@ def install(m):
         (m.ocr.intro, "textChanged"), (m.ocr.outro, "textChanged"), (m.deep_model, "currentTextChanged"),
         (m.studio.backend, "currentTextChanged"), (m.studio.voices["A"], "currentTextChanged"),
         (m.studio.rate, "valueChanged"), (m.output.mp4_mode, "currentIndexChanged"),
-        (m.output.quick_original_pct, "valueChanged"), (m.cloud.auto, "toggled"),
+        (m.output.quick_original_pct, "valueChanged"),
         *[(x, "toggled") for x in m.options.checks.values()],
     ]:
         getattr(widget, signal).connect(refresh)

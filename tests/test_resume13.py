@@ -47,6 +47,10 @@ def test_bo(tmp_path):
 
 @pytest.mark.parametrize("stop", [False, True])
 def test_reopen(clip, tmp_path, monkeypatch, stop):
+    from core import performance18
+    monkeypatch.setattr(performance18,"load",lambda:("Custom",1))
+    from app import workspace
+    monkeypatch.setattr(workspace,"DATA",tmp_path/"state")
     from app.main_window import Window, QApplication
     from PySide6.QtWidgets import QPushButton
     from core.local229 import inventory

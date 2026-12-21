@@ -59,9 +59,10 @@ def test_rules(monkeypatch,tmp_path):
 def test_table(window,tmp_path,monkeypatch):
     b=window.book
     assert b.independent.isHidden()
-    b.shared.setChecked(False);assert not b.independent.isHidden()
+    b.shared.setChecked(False);assert b.independent.isHidden()
     b.shared.setChecked(True)
     original="Xin chào.\nTrang 3/4\nI love you.\nhttps://example.com"
+    monkeypatch.setattr(book_tab.QDialog,"exec",lambda self:1)
     b.source.setPlainText(original);b.filter_text()
     assert "Trang" not in b.source.toPlainText() and "Trang" in b.audit.toPlainText()
     home=b.home

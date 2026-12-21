@@ -1,7 +1,7 @@
 # Video Dubber Pro — Vietnamese Subtitle AI Dubber
 
 **Project owner:** Nam Nguyen  
-**Version (source):** 2.2.30<br>
+**Version (source):** 2.2.32<br>
 **Platform:** Windows 10/11, 64-bit  
 **Interface:** Vietnamese and English
 
@@ -10,9 +10,13 @@ synthesizing Vietnamese narration, synchronizing speech, and exporting dubbed MP
 
 ## 1. Features
 
+- Version 2.2.32 supports confirmed quick export of a pre-timed MP3 when the transcript differs. See [README_2.2.32.md](README_2.2.32.md).
+
+- 2.2.31 adds portable audiobook folders, transcript editing, filter review, automatic recovery and narration checks. Drive delivery has been removed. See [README_2.2.31.md](README_2.2.31.md).
+
 - 2.2.30 adds audiobook filtering, a shared pronunciation dictionary, TXT export with missing pronunciations, English voice checks and pause/resume controls. See the [2.2.30 audiobook guide](README_2.2.30.md).
 
-- 2.2.28 adds English multi-frame OCR, bilingual audiobook processing, optional direct Google Drive delivery via rclone, and light/dark Vietnamese and English UI. See README_2.2.28.md.
+- 2.2.28 adds English multi-frame OCR, bilingual audiobook processing, and light/dark Vietnamese and English UI. See README_2.2.28.md.
 
 - Local OCR with selectable subtitle region, configurable scan frequency, subtitle cleanup, and SRT/TXT import/export.
 - AI Translation Lab for comparing models, and editing and translating subtitles.
@@ -20,7 +24,7 @@ synthesizing Vietnamese narration, synchronizing speech, and exporting dubbed MP
 - Speech timing, adjustable maximum speed (for example 1.35×), and overlapping speech support.
 - Recoverable project state, interruption handling, speech cache and resume.
 - Quick and normal MP4 export, audio mixing, video trimming and merger.
-- Google Drive for desktop delivery, per-machine Property diagnostics and Auto Optimize.
+- Per-machine Property diagnostics and Auto Optimize.
 - Đọc sách: paste/import Vietnamese text, divide into at most 15 whitespace-delimited words per segment, synthesize, resume and export MP3/WAV without opening a video.
 
 ## 2. Download & install (Windows 10/11, 64-bit)
@@ -34,15 +38,15 @@ synthesizing Vietnamese narration, synchronizing speech, and exporting dubbed MP
 Full Setup includes the application, Windows runtime, FFmpeg and the bundled
 offline OCR and voice models. No previous version, Python or terminal is needed.
 
-**Availability:** The 2.2.30 source is available here. Until a Windows installer
+**Availability:** The 2.2.32 source is available here. Until a Windows installer
 appears under Release assets, obtain Full Setup from the project owner.
 The small Update EXE requires an existing installation. See the
 [Windows installation guide](docs/INSTALL_WINDOWS.md).
 
 ### Existing installation — optional small update
 
-For an existing 2.2.6–2.2.29 installation, save your project, close the app,
-and run Update 2.2.30 from the project owner (or the release once published).
+For an existing 2.2.6–2.2.31 installation, save your project, close the app,
+and run Update 2.2.32 from the project owner (or the release once published).
 You may also install Full Setup over an existing installation after closing
 the app. Verify the version after installation.
 
@@ -81,14 +85,9 @@ Chọn chế độ Nhanh hoặc Bình thường; khi chọn Nhanh, chỉnh Âm g
 - Dự án tự lưu tham chiếu vị trí video nguồn. Để chuyển máy, dùng **Tạo thư mục dự án** tạo project portable, sao chép toàn bộ Media, State, Voices và Output, mở ở máy mới rồi chọn Tiếp tục. Cài cùng mô hình và thiết lập đăng nhập riêng trên từng máy.
 - Quick export tự lưu từng đoạn AAC khoảng 5 phút để dùng lại. Khi tiếp tục, app có thể dựng lại bản đọc và ghép lại file cuối. Thay giọng hoặc cấu hình sẽ tạo cache riêng. Mỗi mức âm gốc có checkpoint AAC riêng; chuyển về 50% vẫn dùng lại cache cũ nếu khớp.
 
-### Google Drive
+### Đọc sách
 
-Cài và đăng nhập Google Drive for desktop. Trong **Drive Connection**,
-dùng liên kết Drive web để tham chiếu; chọn thư mục đồng bộ thực tế qua
-File Explorer (ví dụ G:\My Drive\Phim). Kiểm tra và lưu. Bật tải file lên
-Drive trong Cài đặt nếu muốn Auto Process tự chuyển kết quả.
-Google Drive thực hiện đồng bộ cloud; kiểm tra trạng thái tải lên trên
-Drive trước khi xóa bản cục bộ. Không cần Google Cloud project.
+Nhập TXT hoặc dán văn bản, duyệt thay đổi tại **Lọc văn bản**, chọn **Process Transcript** và chỉnh các dòng. Giọng Việt lấy từ vai A. Dùng **Tạo giọng AI và xuất** để tạo MP3 trong thư mục dự án. Xem [hướng dẫn](README_2.2.31.md).
 
 ### Dọn bộ nhớ
 
@@ -117,7 +116,7 @@ powershell.exe -NoProfile -File scripts\prepare_runtime.ps1
 For a custom installation pass -InstalledApp "D:\Apps\VideoDubber" to
 prepare_runtime.ps1. If PowerShell policy blocks scripts, copy the installed
 _internal\models and _internal\bin directories manually into the checkout.
-Package installation may require internet. Network TTS, Google Drive,
+Package installation may require internet. Network TTS,
 model downloads and external AI providers require their own connection
 and credentials. Avoid using two instances against the same project.
 
@@ -135,10 +134,10 @@ Additional tests cover OCR, TTS, translation, resume, portable projects,
 and cleanup. Tests using real models need the corresponding files.
 Version 2.2.27 adds a settings-faithful Auto Process and independent audiobook projects. See the release notes for test scope. Native Windows launch and installation still require smoke testing.
 
-Build the small updater with NSIS: `makensis packaging/Update_2.2.30.nsi`.
+Build the small updater with NSIS: `makensis packaging/Update_2.2.32.nsi`.
 Build a standalone Full Setup only when explicitly preparing a release;
 see [Release workflow](docs/RELEASES.md). The older build scripts are retained
-for reference and have not been validated as a clean 2.2.30 build.
+for reference and have not been validated as a clean 2.2.32 build.
 
 ## 6. Repository layout
 
@@ -164,4 +163,4 @@ respective services. Third-party software and models retain their own
 licenses and notices. This README does not declare a new project-wide
 open-source license.
 
-For changes by version, see README_2.2.30.md, README_2.2.29.md, README_2.2.28.md, README_2.2.27.md, README_2.2.26.md, README_2.2.25.md and earlier README files.
+For changes by version, see [2.2.32](README_2.2.32.md), [2.2.31](README_2.2.31.md), README_2.2.30.md, README_2.2.29.md, README_2.2.28.md, README_2.2.27.md, README_2.2.26.md, README_2.2.25.md and earlier README files.

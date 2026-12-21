@@ -77,9 +77,13 @@ def create(m, dest=None):
 def choose(m):
     if m.worker:
         return
-    root = QFileDialog.getExistingDirectory(m, "Chọn thư mục project-phimA", str(projects25.directory(m.workspace.root)))
+    root = QFileDialog.getExistingDirectory(m, "Chọn dự án video hoặc sách", str(projects25.directory(m.workspace.root)))
     if root:
         try:
+            if (Path(root)/"book.json").is_file():
+                m.book.open_project(Path(root))
+                m.tabs.setCurrentIndex(m.book_index)
+                return
             m.load(root)
         except (OSError, ValueError, KeyError, TypeError) as e:
             m.alert(e)
@@ -125,7 +129,7 @@ def load_film(root, j):
 
 
 def display(m, root):
-    m.setWindowTitle(TITLE + "  •  2.2.30" + ("  •  " + root.name if root else ""))
+    m.setWindowTitle(TITLE + "  •  2.2.32" + ("  •  " + root.name if root else ""))
     m.workspace.portable = root
     m.project_location.setText(str(root) if root else "")
     m.output.path.setReadOnly(bool(root))

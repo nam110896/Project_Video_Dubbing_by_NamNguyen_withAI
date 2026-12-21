@@ -8,7 +8,7 @@ from core.video_reader import Job, Cancelled
 from core.subtitle_manager import read_srt
 
 
-def test_roundtrip(monkeypatch):
+def test_roundtrip(monkeypatch,tmp_path):
     calls = []
 
     class Server(BaseHTTPRequestHandler):
@@ -55,7 +55,12 @@ def test_roundtrip(monkeypatch):
 
     monkeypatch.setattr(ai.http.client, "HTTPConnection", connect)
     try:
-        rows = read_srt(Path("dist/Fukigen_AutoSync_1.7.srt"))
+        # Standalone fixture independent of the developer's private video.
+        from core.subtitle_manager import srt
+        from core.subtitle_processor import cue
+        sample=tmp_path/"review.srt"
+        srt(sample,[cue(i,i+.9,f"Đây là dòng thứ {i}.") for i in range(44)])
+        rows=read_srt(sample)
         rows[0]["text"] = "Mừng con đã về, về trễ quó nhí!"
         ai.download(ai.MODELS[0], Job())
         groups = ai.review(rows, [], ai.MODELS[0], Job())

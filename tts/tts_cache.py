@@ -35,7 +35,7 @@ def plan(rows, cfg, folder=DATA / "voices", *, job=None):
                 job.report(
                     (i + 1) / len(rows), f"Kiểm tra giọng đã lưu • {i+1}/{len(rows)}"
                 )
-        text = pattern.sub(replace,clean(r["text"]))
+        text = clean(r["text"]) if cfg.get("native_en") else pattern.sub(replace,clean(r["text"]))
         name = cfg["voices"].get(r["speaker"]) or cfg["voices"]["A"]
         if not name:
             raise ValueError("Chọn giọng đọc.")

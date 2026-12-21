@@ -159,40 +159,20 @@ def test_gui(tmp_path, movie, monkeypatch):
             time.sleep(0.01)
         assert not w.worker and not errors, errors
 
-    assert w.tabs.count() == 14 and w.tabs.tabText(13) == "Đọc sách"
+    assert w.tabs.count() == 13 and w.tabs.tabText(12) == "Đọc sách"
     w.load(movie["path"])
     wait()
     assert w.cutter.b.text() == "00:00:04.000"
-    remote = tmp_path / "My Drive"
-    remote.mkdir()
-    w.cloud.dest.setText(str(remote))
-    w.ask = lambda _: True
-    w.cloud.verify()
-    wait()
-    w.ask = lambda _: False
-    assert w.cloud.saved() == str(remote)
-    assert str(remote) in w.cloud.pref.value("protected", [], type=list)
-    src = tmp_path / "export.mp4"
-    src.write_bytes(b"movie")
-    w.cloud.auto.setChecked(True)
-    w.cloud.complete(src, True)
-    wait()
-    assert (remote / src.name).read_bytes() == src.read_bytes()
-    w.cloud.auto.setChecked(False)
-    w.cloud.quick.setChecked(True)
-    assert w.cloud.auto.isChecked()
-    w.cloud.auto.setChecked(False)
-    assert not w.cloud.quick.isChecked()
-    w.cloud.pref.remove("folder")
+    assert not hasattr(w,"cloud")
+    w.ask=lambda _:False
     p = tmp_path / "out.mp4"
-    p.touch()
+    p.write_bytes(b"movie")
     st.remember(p)
     c = tmp_path / "voice.wav"
     c.touch()
     w.generated_files[c] = st.identity(c)
-    w.cloud.manual.setChecked(False)
-    w.cloud.clean.setChecked(True)
-    w.cloud.complete(p)
+    w.storage.clean.setChecked(True)
+    w.storage.complete(p)
     wait()
     assert p.exists() and not c.exists()
     w.workspace.flush(True)
@@ -240,7 +220,6 @@ def test_manual_export(tmp_path, movie, monkeypatch):
     )
     w.save()
     assert project.exists()
-    w.cloud.manual.setChecked(False)
     w.export("mp4")
     wait()
     target = tmp_path / "Kết quả" / "Kết quả_VI.mp4"

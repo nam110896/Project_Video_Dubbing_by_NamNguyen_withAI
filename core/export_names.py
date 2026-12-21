@@ -54,7 +54,8 @@ def publish_mp4(video, rows, parent, name, job):
     # Write before creating the final folder, so a transcript failure leaves
     # no published output. The staging folder belongs to the caller.
     txt = video.parent / (name + "_transcript.txt")
-    transcript_txt(txt, rows)
+    standalone=getattr(job,"standalone_track",False)
+    if not standalone:transcript_txt(txt, rows)
     report = None
     if getattr(job, "run_info", None):
         from .narration import report_file
@@ -72,7 +73,7 @@ def publish_mp4(video, rows, parent, name, job):
             if not track or track.parent != folder:
                 continue
         mp4 = folder / (name + "_VI.mp4")
-        items = [(txt, folder / txt.name)]
+        items = [] if standalone else [(txt, folder / txt.name)]
         if report:
             items.append((report, folder / report.name))
         items.append((video, mp4))

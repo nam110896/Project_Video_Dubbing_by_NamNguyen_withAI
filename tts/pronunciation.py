@@ -97,6 +97,9 @@ def spoken_rows(rows, settings):
             out.append(r)
             continue
         fallback = settings.get("english") == FALLBACK
+        if settings.get("native_en") and not fallback:
+            out.append(r)
+            continue
         def unmatched(text):
             item = dict(r,text=text)
             if fallback:item.update(lang="vi",unknown_en=index)
@@ -163,7 +166,7 @@ def lookup(text, legacy=""):
     return pattern.sub(replace,text), list(dict.fromkeys(missing))
 
 
-def export_table(path, cells, legacy=""):
+def export_table(path, cells, legacy="", suggestions=True):
     lines=["STT\tĐoạn đọc\tSố chữ\tNgắt\tVI / EN\tCách đọc"]
     unknown={}
     for row in cells:
@@ -177,7 +180,7 @@ def export_table(path, cells, legacy=""):
             for word in missing:unknown[word]=None
         lines.append("\t".join(fields+[note]))
     atomic(path,"\n".join(lines)+"\n")
-    if unknown:
+    if suggestions and unknown:
         for n in range(1,10000):
             p=path.with_name(path.stem+"_Unknow"+(f"_{n}" if n>1 else "")+".txt")
             try:

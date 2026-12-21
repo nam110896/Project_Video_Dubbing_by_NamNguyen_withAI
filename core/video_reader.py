@@ -14,6 +14,27 @@ class Job:
         self.event = threading.Event()
         self.report = report
         self.process = None
+        self.retry_limit=0
+        self.retry_count=0
+        self.retry_now=threading.Event()
+
+    def wait_retry(self,exc,fraction,stage,seconds=20):
+        self.check()
+        reason=str(exc).lower()
+        eligible=isinstance(exc,(MemoryError,TimeoutError,ConnectionError)) or any(t in reason for t in
+            ("lp_counters","qwen3 bị ngắt","out of memory","không đủ ram","timed out","connection reset","connection aborted","temporarily unavailable"))
+        if not eligible or self.retry_count>=self.retry_limit:return False
+        from .feedback14 import reason as describe
+        cause=describe(exc)[:140]
+        self.retry_count+=1
+        self.retry_now.clear()
+        for left in range(seconds,0,-1):
+            self.check()
+            self.report(fraction,f"{stage} • Thử lại sau {left}s • {self.retry_count}/{self.retry_limit} • {cause}")
+            if self.retry_now.wait(1):break
+        self.check()
+        self.report(fraction,stage+" • Đang thử lại")
+        return True
 
     def created(self, path):
         if hasattr(self, "generated_files"):

@@ -213,7 +213,29 @@ def _review(rows, names, model, job, resources):
         builtin.SHA if model == builtin.NAME else getattr(job, "ollama_revision", None)
     )
 
-    def batch(a, b):
+    ceiling=None
+    def batch(a,b):
+        nonlocal loaded,ceiling
+        if ceiling and b-a>ceiling:
+            step=ceiling
+            for start in range(a,b,step):batch(start,min(start+step,b))
+            return
+        nonlocal hits,done
+        before=(len(groups),hits,done)
+        try:
+            perform(a,b)
+        except (RuntimeError,ValueError,MemoryError,ConnectionError,TimeoutError) as exc:
+            if model!=builtin.NAME or not hasattr(job,"wait_retry"):raise
+            count,hits,done=before
+            del groups[count:]
+            resources.close()
+            loaded=False
+            builtin.release()
+            if not job.wait_retry(exc,done/max(total,1),"Qwen3 • nhóm "+str(a+1)+"–"+str(b)):raise
+            ceiling=next((n for n in (25,10,5) if n<b-a),min(5,b-a))
+            batch(a,b)
+
+    def perform(a, b):
         nonlocal loaded, hits, done
         job.check()
         focus = {
@@ -331,8 +353,8 @@ def _review(rows, names, model, job, resources):
                     f"AI trả thiếu dữ liệu ở dòng {a + 1}. Đã giữ nguyên bảng gốc."
                 )
             mid = (a + b) // 2
-            batch(a, mid)
-            batch(mid, b)
+            perform(a, mid)
+            perform(mid, b)
             return
         done += len(focus)
         for i in range(a, b):

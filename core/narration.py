@@ -17,6 +17,38 @@ def signature(rows):
     return digest([[r["text"], r["speaker"], r.get("bo_mute", [])] for r in rows])
 
 
+def fingerprints(rows):
+    import unicodedata
+    return [digest([" ".join(unicodedata.normalize("NFC",r["text"]).split()),
+                    r["speaker"],r.get("bo_mute") or []]) for r in rows]
+
+
+def verify(path,rows):
+    meta=Path(path).with_suffix(".timing.json")
+    if not meta.is_file():return None
+    data=json.loads(meta.read_text(encoding="utf-8"))
+    counts=[len(data[k]) for k in ("original","fitted","pace") if isinstance(data,dict) and isinstance(data.get(k),list)]
+    if len(counts)!=3 or len(set(counts))!=1 or not counts[0]:
+        raise ValueError("Tệp .timing.json thiếu mốc hoặc không nhất quán.")
+    if not rows or counts[0]!=len(rows):
+        raise ValueError(f"Bảng thoại có {len(rows)} dòng. Bản đọc có {counts[0]} đoạn.")
+    if data.get("text")!=signature(rows):
+        current=fingerprints(rows)
+        saved=data.get("fingerprints")
+        if not saved:raise ValueError("Không xác minh được lời thoại của bản cũ. Chọn đúng MP3 hoặc đồng bộ lại.")
+        if saved!=current:
+            n=next((i for i,(a,b) in enumerate(zip(saved,current),1) if a!=b),1)
+            raise ValueError(f"Dòng {n} khác lời, vai hoặc vùng tắt tiếng. Kiểm tra và đồng bộ lại bản đọc.")
+    def near(a,b):
+        return len(a)==len(b)==2 and all(abs(x-y)<=2 for x,y in zip(a,b))
+    for i,(actual,base,original,fitted) in enumerate(zip(times(rows),anchors(rows),data["original"],data["fitted"]),1):
+        # The editor clears anchors on manual time changes. A different voice
+        # may have fitted this same underlying cue to another duration.
+        if not (near(base,original) or near(actual,original) or near(actual,fitted)):
+            raise ValueError(f"Dòng {i} khác thời gian • Bảng {actual} ms • Gốc {original} ms • Đã căn {fitted} ms. Kiểm tra và đồng bộ lại bản đọc.")
+    return data
+
+
 def times(rows):
     return [[round(r[k]*1000) for k in ("start","end")] for r in rows]
 
@@ -75,7 +107,7 @@ def archive(job, rows, wav, seconds):
         job.run(["-i",wav,"-c:a","libmp3lame","-b:a","128k",tmp],seconds=seconds,lo=.25,hi=.29)
         if abs(duration(tmp,job)-seconds) > .2:
             raise ValueError("Thời lượng MP3 không khớp bản đọc.")
-        data = dict(text=signature(rows), original=opt["original"], fitted=times(rows),
+        data = dict(text=signature(rows), fingerprints=fingerprints(rows), original=opt["original"], fitted=times(rows),
                     pace=[r.get("pace",1) for r in rows], duration=seconds, voice=opt["voice"], backend=opt["backend"])
         meta = Path(td)/"timing.json"
         meta.write_text(json.dumps(data,ensure_ascii=False),encoding="utf-8")
@@ -118,15 +150,26 @@ def save_track(job, video, rows, paths, opts):
         return archive(job,rows,wav,seconds)
 
 
+def standalone(path, video, job):
+    """Only for explicitly confirmed quick export of an already timed file."""
+    import math
+    path=Path(path)
+    if not path.is_file():raise ValueError("Không tìm thấy MP3 đã chọn.")
+    seconds=duration(path,job)
+    expected=video["duration"]
+    if not math.isfinite(seconds) or seconds<=0 or abs(seconds-expected)>.3:
+        raise ValueError(f"MP3 dài {seconds:.3f} giây, phim dài {expected:.3f} giây. Cần bản đọc đã căn theo phim (sai lệch tối đa 0,3 giây).")
+    job.track=path
+    job.standalone_track=True
+    return []
+
+
 def selected(path, rows, video, job):
     path = Path(path)
     if not path.is_file():
         raise ValueError("Không tìm thấy bản đọc. Chọn lại MP3 trong tab Xuất.")
-    meta = path.with_suffix(".timing.json")
-    if meta.is_file():
-        data = json.loads(meta.read_text(encoding="utf-8"))
-        if data["text"] != signature(rows) or (anchors(rows) != data["original"] and times(rows) != data["fitted"]):
-            raise ValueError("Lời thoại hoặc mốc thời gian đã đổi. Chọn bản đọc khớp hoặc tạo lại giọng.")
+    data=verify(path,rows)
+    if data is not None:
         rows = [dict(r,start=a/1000,end=b/1000,anchor=[x/1000,y/1000],pace=speed)
                 for r,(a,b),(x,y),speed in zip(rows,data["fitted"],data["original"],data["pace"],strict=True)]
     expected = max(video["duration"],rows[-1]["end"])

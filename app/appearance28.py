@@ -21,6 +21,7 @@ TEXT.update({"Tải giọng Anh":"Download English voice",'Đọc sách':'Audiob
  'Chọn rclone.exe từ bộ rclone chính thức trước.':'Choose rclone.exe from the official distribution first.',
  'Dán link thư mục Google Drive hợp lệ.':'Paste a valid Google Drive folder URL.',
  'Mở thư mục trên Drive rồi sao chép liên kết.':'Open the Drive folder and copy its link.'})
+TEXT.update({"Khôi phục bản trước":"Restore previous draft","Dọn dẹp dự án sách":"Clean book project","Thử ngay":"Retry now","Hoàn tác bảng":"Undo table edit","Gộp ≤ 15 chữ":"Merge ≤ 15 words","Mở nơi lưu sách":"Open book folder","Lưu trữ và khôi phục":"Storage and recovery","Giải phóng RAM sau khi xuất thành công":"Release RAM after export","Quét sạch • Chọn tệp cần dọn":"Cleanup • Select files","Kiểm tra và đồng bộ lại bản đọc":"Check and resync narration","Ưu tiên giọng Anh cho đoạn EN trong sách":"Prefer English voice for EN passages","Tự thử lại sau 20 giây • số lần tối đa (0 để tắt)":"Retry after 20 seconds • maximum attempts (0 disables)","Dọn đệm giọng sau khi xuất thành công • Ghép lại cần tạo lại giọng":"Clear speech cache after export • merging again requires synthesis"})
 LIGHT="""
 QWidget {background:#f4f7fb;color:#162e42;font-size:13px}
 QLabel,QCheckBox {background:transparent;color:#183849}
@@ -102,7 +103,7 @@ class Appearance(QObject):
             try:h.setText(translate(s) if self.en else s)
             except RuntimeError:pass
         for w in self.combos:w.setProperty('english28',self.en);w.update()
-        for w in (m.cloud.mp4,m.book.source):
+        for w in (m.book.source,):
             s=w.property('original_hint') or w.placeholderText()
             w.setProperty('original_hint',s);w.setPlaceholderText(translate(s) if self.en else s)
 

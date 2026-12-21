@@ -108,6 +108,7 @@ def open_files(m):
 def process(m,prepared=None):
     from core import narration
     import time
+    if m.options.state()["mix"] and m.options.state()["mp4"] and not m.check_mix():return
     info = m.report_settings("PROCESS TO MP4", time.monotonic())
     v = m.require()
     rows, cfg, tasks, q = m.quote(prepared=prepared)
@@ -163,7 +164,7 @@ def process(m,prepared=None):
         m.output.last = p.parent
         m.peak.setFormat("MP4 nhanh • bỏ qua đo đỉnh" if peak is None else "Đỉnh bản trộn sau khi xử lý • %p%")
         m.peak.setValue(0 if peak is None else round(100 * peak))
-        m.cloud.complete(p)
+        m.storage.complete(p)
 
     from . import resume13
     resume13.start(m,rows,cfg,tasks,"process")

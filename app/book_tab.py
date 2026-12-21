@@ -1,5 +1,7 @@
 """Đọc sách: independent transcript, voice selection and durable audiobook runs."""
 from .widgets import *
+from PySide6.QtWidgets import QDialog
+import json
 from PySide6.QtCore import QLockFile, QSettings
 from PySide6.QtGui import QBrush
 from core import book27 as book, reader28 as reader
@@ -13,7 +15,7 @@ from tts.azure_tts import AZURE
 class Book(Page):
     def __init__(self, m):
         super().__init__(m)
-        self.root = DATA / "Studio21" / "Books"
+        self.root = DATA / "Studio21" / "Projects"
         self.home = self.lock = None
         self.prefs = QSettings("VietDubPro", "Books27")
         self.loading = True
@@ -25,7 +27,7 @@ class Book(Page):
         self.known = combo([])
         row(self.box, self.known, btn("Mở sách", self.open_selected),
             btn("Mở thư mục dự án", self.choose), btn("Sách mới", self.new))
-        self.name = QLineEdit("Sách")
+        self.name = QLineEdit("user")
         self.form(("Tên dự án", self.name))
         self.location = label("Chưa tạo dự án • Tự lưu khi xử lý")
         self.box.addWidget(self.location)
@@ -54,20 +56,28 @@ class Book(Page):
         self.table.horizontalHeader().setSectionResizeMode(2,QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(3,QHeaderView.ResizeToContents)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.table.setMinimumHeight(200)
         self.vertical = self.table.verticalHeader()
         self.vertical.setVisible(False)
         self.box.addWidget(self.table)
+        self.undo_rows=btn("Hoàn tác bảng",self.undo_table)
+        self.undo_rows.setEnabled(False)
+        row(self.box,btn("Chọn hết",self.table.selectAll),btn("Bỏ chọn",self.table.clearSelection),
+            btn("Gộp ≤ 15 chữ",lambda:self.modify(True)),btn("Xóa đã chọn",lambda:self.modify(False)),self.undo_rows)
         row(self.box,btn("Xuất bảng TXT",self.export_txt),btn("Nghe thử đoạn chọn", self.preview),
             btn("Cập nhật ký tự đọc tiếng",lambda:self.dictionary_dialog(True)))
-        title(self.box, "Giọng đọc")
+        self.summary=label("")
         self.shared=QCheckBox("Dùng chung giọng Việt với video • Vai A")
         self.shared.setChecked(True)
         self.english=combo(reader.ENGLISH)
-        row(self.box,self.shared,btn("Mở Giọng AI",lambda:m.tabs.setCurrentIndex(3)))
+        self.shared.hide()
+        row(self.box,self.summary,btn("Mở Giọng AI",lambda:m.tabs.setCurrentIndex(3)))
         m.studio.box.insertLayout(1, enrow:=QHBoxLayout())
         for control in (label("Giọng Anh • Đọc sách"),self.english,btn("Tải giọng Anh",lambda:QDesktopServices.openUrl(QUrl("https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/medium"))),btn("Cài giọng Anh",self.install_en)):enrow.addWidget(control)
+        self.native=QCheckBox("Ưu tiên giọng Anh cho đoạn EN trong sách")
+        self.native.toggled.connect(self.changed)
+        m.studio.box.insertWidget(2,self.native)
         self.independent=Page(m)
         self.box.addWidget(self.independent)
         self.backend = combo(list(book.BACKENDS))
@@ -90,15 +100,19 @@ class Book(Page):
         self.format = combo(["MP3","WAV"])
         self.form(("Nghỉ cuối câu (giây)",self.sentence_pause),
                   ("Nghỉ cuối đoạn văn (giây)",self.paragraph_pause),("File âm thanh",self.format))
-        self.start_button = btn("Tạo giọng AI và xuất", lambda:self.start(), True)
-        self.resume_button = btn("Tiếp tục", lambda:self.start(), True)
+        self.start_button = btn("Tạo giọng AI và xuất", lambda:self.start(resuming=False), True)
+        self.resume_button = btn("Tiếp tục", lambda:self.start(resuming=True), True)
         self.export_button = btn("Chỉ ghép / xuất lại",lambda:self.start(True))
         self.cancel_button = btn("Hủy lượt", self.discard)
         row(self.box,self.start_button,self.resume_button,self.export_button,self.cancel_button)
         self.result_note = label("")
         self.box.addWidget(self.result_note)
         row(self.box,btn("Nghe sách đã xuất", self.play_output),
-            btn("Mở thư mục Output", self.open_output))
+            btn("Mở nơi lưu sách", self.open_output))
+        self.auto_clean=QCheckBox("Dọn đệm giọng sau khi xuất thành công • Ghép lại cần tạo lại giọng")
+        self.auto_clean.setChecked(self.prefs.value("clean31",False,type=bool))
+        self.auto_clean.toggled.connect(lambda v:self.prefs.setValue("clean31",v))
+        row(self.box,self.auto_clean,btn("Dọn dẹp dự án sách",self.cleanup))
         self.box.addStretch()
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
@@ -107,6 +121,9 @@ class Book(Page):
         self.english.currentIndexChanged.connect(self.changed)
         m.tabs.currentChanged.connect(lambda i:self.sync_shared() if i==getattr(m,"book_index",-2) else None)
         self.source.textChanged.connect(self.changed)
+        self.restore_draft=btn("Khôi phục bản trước",self.restore_source)
+        self.box.insertWidget(5,self.restore_draft)
+        self.restore_draft.hide()
         self.name.textChanged.connect(self.changed)
         self.table.itemChanged.connect(self.edited)
         self.backend.currentTextChanged.connect(self.backend_changed)
@@ -122,6 +139,40 @@ class Book(Page):
         self.backend_changed_controls()
         for control, signal in [(m.studio.backend,"currentTextChanged"),(m.studio.rate,"valueChanged"),(m.studio.voices["A"],"currentTextChanged")]:
             getattr(control,signal).connect(lambda *_: self.sync_shared() if self.shared.isChecked() and not self.loading else None)
+
+    def cleanup(self,automatic=False):
+        if self.m.worker or not self.home:return
+        files=book.cleanable(self.home)
+        if not files:
+            self.m.status.setText("Không có đệm cần dọn hoặc còn lượt sách đang dở.")
+            return
+        size=sum(p.stat().st_size for p in files)
+        if not automatic and not self.m.ask(f"Dọn {len(files)} đoạn • {size/2**20:.1f} MB? Giữ văn bản và bản xuất. Đọc lại có thể phát sinh phí."):return
+        from core import local229
+        items={p:(local229.identity(p),"Đệm") for p in files}
+        deleted,failed=local229.remove(items)
+        self.m.status.setText(f"Đã dọn {len(deleted)} đoạn • Lỗi {len(failed)} • Giữ bản xuất và transcript")
+
+    def modify(self,merge):
+        if self.m.worker:return
+        ids=[i.row() for i in self.table.selectionModel().selectedRows()]
+        rows=self.rows()
+        after=book.edit_rows(rows,ids,merge)
+        if not merge and not self.m.ask(f"Xóa {len(ids)} dòng khỏi bảng đọc?"):return
+        history=book.safe_dir(self.ensure_home(),"History")
+        atomic(history/"before-edit.json",json.dumps(rows,ensure_ascii=False))
+        self.fill(after)
+        self.undo_rows.setEnabled(True)
+        self.save_clicked()
+
+    def undo_table(self):
+        if not self.home or self.m.worker:return
+        p=book.safe_dir(self.home,"History")/"before-edit.json"
+        if p.is_file() and not book.linked(p):
+            self.fill(json.loads(p.read_text("utf8")))
+            self.save_clicked()
+            p.unlink()
+            self.undo_rows.setEnabled(False)
 
     def install_en(self):
         import shutil
@@ -149,18 +200,14 @@ class Book(Page):
             if self.home and self.table.rowCount():
                 try:keep=book.read_run(self.home,self.checked_rows(),self.book_settings()).get("status") in ("generating","merging","stopped","error")
                 except (OSError,ValueError,TypeError):pass
-            if keep:
-                self.shared.blockSignals(True)
-                self.shared.setChecked(False)
-                self.shared.blockSignals(False)
-                self.provider_note.setText("Giữ giọng đã lưu cho lượt dở. Dùng Lấy thông số từ Giọng AI để đổi giọng.")
-            else:self.copy_settings()
+            if not keep:self.copy_settings()
         self.backend_changed_controls()
         self.changed()
 
     def backend_changed_controls(self):
         enabled=not self.shared.isChecked()
-        self.independent.setVisible(enabled)
+        self.independent.hide()
+        self.summary.setText(("Giọng dự án • " if enabled else "Vai A • ")+self.backend.currentText()+" • "+self.voice.currentText()+f" • {self.rate.value():.2f}×")
         for w in (self.backend,self.voice,self.rate,self.dictionary):w.setEnabled(enabled)
         kind=self.backend.currentText()
         self.nano.setEnabled(enabled and kind=="VieNeu-TTS")
@@ -185,7 +232,7 @@ class Book(Page):
 
     def book_settings(self):
         return book.clean_options(dict(
-            shared=self.shared.isChecked(),smart=False,english=self.english.currentText(),backend=self.backend.currentText(), voice=self.voice.currentText(),
+            native_en=self.native.isChecked(),shared=self.shared.isChecked(),smart=False,english=self.english.currentText(),backend=self.backend.currentText(), voice=self.voice.currentText(),
             rate=self.rate.value(), pitch=self.pitch.value(), price=self.price.value(),
             nano_steps=8 if self.nano.currentIndex()==1 else 16,
             dict=self.dictionary.toPlainText(),local_model=self.local_model.text(),
@@ -208,7 +255,8 @@ class Book(Page):
         try:
             cfg = book.clean_options(cfg)
             self.extra = cfg
-            self.shared.setChecked(bool(cfg["shared"]))
+            self.shared.setChecked(True)
+            self.native.setChecked(cfg["native_en"])
             self.english.setCurrentText(cfg["english"])
             self.backend.setCurrentText(cfg["backend"])
             self.backend_changed()
@@ -261,6 +309,7 @@ class Book(Page):
         return result
 
     def fill(self, rows):
+        self.undo_rows.setEnabled(False)
         old=self.loading
         self.loading=True
         self.table.blockSignals(True)
@@ -328,6 +377,7 @@ class Book(Page):
             raise ValueError("Văn bản đã đổi. Bấm Process Transcript rồi kiểm tra các đoạn.")
         rows=self.rows()
         book.validate_segments(rows)
+        rows=book.expand(rows)
         if any(r.get("lang","vi") not in ("vi","en") for r in rows):raise ValueError("Ngôn ngữ cần là VI hoặc EN.")
         return pron.spoken_rows(rows,self.book_settings())
 
@@ -344,6 +394,7 @@ class Book(Page):
             self.home=p
             self.prefs.setValue("last",str(p))
             self.location.setText(str(p))
+            self.load_list()
         return self.home
 
     def flush(self,force=False):
@@ -354,7 +405,11 @@ class Book(Page):
             return True
         try:
             p=self.ensure_home()
-            book.save(p,self.name.text().strip() or "Sách",self.source.toPlainText(),self.rows(),self.split_key,self.book_settings())
+            if self.split_key and self.split_key!=book.source_key(self.source.toPlainText()) and (p/book.PROJECT).exists():
+                old=book.load(p)
+                if old.get("split_key")==book.source_key(old["source"]):
+                    atomic(book.safe_dir(p,"History")/"before-source-change.json",json.dumps(old,ensure_ascii=False))
+            book.save(p,self.name.text().strip() or "user",self.source.toPlainText(),self.rows(),self.split_key,self.book_settings())
             self.dirty=False
             self.load_list()
             return True
@@ -365,7 +420,7 @@ class Book(Page):
     def autosave(self):
         if self.m.worker:
             return
-        if self.home is not None:
+        if self.home is not None or self.source.toPlainText().strip():
             self.flush()
         self.update_status()
 
@@ -379,7 +434,7 @@ class Book(Page):
         base=book.safe_dir(self.root)
         self.known.blockSignals(True)
         self.known.clear()
-        for p in sorted(base.glob("project-*")):
+        for p in sorted([*base.glob("*_read_project*"),*(base.parent/"Books").glob("project-*")]):
             if (p/book.PROJECT).is_file():
                 self.known.addItem(p.name,str(p))
         if self.home:
@@ -425,6 +480,7 @@ class Book(Page):
             report=p/"History"/"filter-report.txt"
             self.audit.setPlainText(report.read_text("utf8") if report.is_file() else "")
             self.fill(state["rows"])
+            self.undo_rows.setEnabled((p/"History"/"before-edit.json").is_file())
             self.split_key=state.get("split_key","")
             self.restore_options(state["settings"])
             self.location.setText(str(p))
@@ -444,7 +500,7 @@ class Book(Page):
         self.prefs.remove("last")
         self.loading=True
         try:
-            self.name.setText("Sách")
+            self.name.setText("user")
             self.audit.clear()
             self.undo_filter.setEnabled(False)
             self.shared.setChecked(True)
@@ -476,6 +532,8 @@ class Book(Page):
             raise ValueError("Văn bản quá lớn. Chia sách thành nhiều chương.")
         if not self.new():
             return
+        from core.local229 import protect
+        protect(path)
         self.name.setText(path.stem)
         self.source.setPlainText(text)
         self.save_clicked()
@@ -505,17 +563,34 @@ class Book(Page):
         text=self.source.toPlainText()
         if not text.strip():raise ValueError("Nhập văn bản hoặc chọn tệp TXT trước.")
         result,notes=reader.clean(text)
+        if notes:
+            result,notes=review_changes(self,text,result,notes)
+            if result is None:return
         summary=" • ".join(f"{k} × {v}" for k,v in Counter(n[1] for n in notes).items())
         report="\n".join([summary or "Không có dòng bị lọc"]+[f"{i} • {why} • {line}" for i,why,line in notes])
         self.audit.setPlainText(report)
         self.audit.show()
-        if not result or result==text:return
+        if not result.strip() or result==text:return
         history=book.safe_dir(self.ensure_home(),"History")
         if not (history/"original.txt").exists():atomic(history/"original.txt",text)
         atomic(history/"before-filter.txt",text)
         atomic(history/"filter-report.txt",report)
         self.undo_filter.setEnabled(True)
         self.source.setPlainText(result)
+        self.save_clicked()
+
+    def restore_source(self):
+        if not self.home or self.m.worker:return
+        p=book.safe_dir(self.home,"History")/"before-source-change.json"
+        if not p.is_file() or book.linked(p):return
+        if not self.m.ask("Khôi phục văn bản và bảng trước khi sửa? Bản hiện tại sẽ được lưu trong History."):return
+        previous=json.loads(p.read_text("utf8"))
+        if not self.flush(True):return
+        atomic(p.with_name("replaced-draft.json"),(self.home/book.PROJECT).read_text("utf8"))
+        self.source.setPlainText(previous["source"])
+        self.fill(previous["rows"])
+        self.split_key=previous["split_key"]
+        self.restore_options(previous["settings"])
         self.save_clicked()
 
     def undo_clean(self):
@@ -529,6 +604,7 @@ class Book(Page):
 
     def segment(self):
         text=self.source.toPlainText()
+        if self.home and self.split_key and self.split_key!=book.source_key(text) and not self.flush(True):return
         rows,_=reader.split(text,False)
         if self.table.rowCount() and not self.m.ask("Phân đoạn lại từ văn bản nguồn? Các chỉnh sửa trong bảng hiện tại sẽ được lưu trong lịch sử."):
             return
@@ -537,6 +613,8 @@ class Book(Page):
             import json,time
             p=book.safe_dir(self.ensure_home(),"History")
             atomic(p/(str(time.time_ns())+".json"),json.dumps(self.rows(),ensure_ascii=False))
+        if self.home:
+            (book.safe_dir(self.home,"History")/"before-edit.json").unlink(missing_ok=True)
         self.fill(rows)
         self.split_key=book.source_key(text)
         try:pron.pending(text,self.dictionary.toPlainText(),[w for r in rows if r.get("lang")=="en" for w in pron.lookup(r["text"],self.dictionary.toPlainText())[1]])
@@ -557,6 +635,7 @@ class Book(Page):
         if pending:m.book_cancel.setEnabled(True)
 
     def refresh_book(self):
+        self.restore_draft.setVisible(bool(self.home and (self.home/"History"/"before-source-change.json").is_file()))
         self.count.setText(f"{self.table.rowCount()} đoạn • "+(
             "Văn bản đã đổi; cần Process Transcript" if self.table.rowCount() and self.split_key!=book.source_key(self.source.toPlainText())
             else "Tối đa 15 chữ/đoạn"))
@@ -572,8 +651,9 @@ class Book(Page):
                 status=state.get("status")
                 if status=="complete":
                     name=state.get("output","")
-                    p=self.home/"Output"/name
-                    if p.parent==self.home/"Output" and p.is_file() and not book.linked(p):
+                    p=self.home/name
+                    if not p.exists():p=self.home/"Output"/name
+                    if name and Path(name).name==name and p.is_file() and not book.linked(p):
                         self.last_output=p
                         self.result_note.setText("Đã xuất • "+p.name+(f" • Bỏ qua {len(state['skipped'])} đoạn EN" if state.get("skipped") else ""))
                         return
@@ -626,10 +706,10 @@ class Book(Page):
         self.m.tabs.setCurrentIndex(3)
         return False
 
-    def start(self,export_only=False):
+    def start(self,export_only=False,resuming=None):
         if self.m.worker:
             return
-        if self.shared.isChecked() and self.resume_button.isHidden():self.copy_settings()
+        if self.shared.isChecked() and not export_only and (resuming is False or (resuming is None and self.resume_button.isHidden())):self.copy_settings()
         rows=self.checked_rows()
         if not export_only and not self.preflight(rows):return
         rows=self.checked_rows()
@@ -654,9 +734,15 @@ class Book(Page):
             note=f" • Bỏ qua {len(skipped)} đoạn EN • {path.name}.skipped.txt" if skipped else ""
             self.result_note.setText("Đã xuất • "+str(path)+note)
             self.m.status.setText("Đọc sách hoàn tất • "+path.name+note)
+            if self.m.storage.release.isChecked():
+                from core.performance18 import release
+                release()
+            if self.auto_clean.isChecked() and not skipped and options["backend"] not in ("Azure","Google"):
+                try:self.cleanup(True)
+                except (OSError,ValueError):self.m.status.setText("Đã xuất sách. Chưa dọn hết đệm giọng.")
         self.price_snapshot=options["price"]
         self.resume_button.hide()
-        self.m.run(work,done,no_retry=True)
+        self.m.run(work,done,no_retry=True,book_backend=options["backend"])
         self.m.worker.book_page=self
         self.m.worker.book_marker=book.run_path(root,rows,options)
         self.m.book_cancel.setEnabled(True)
@@ -667,8 +753,8 @@ class Book(Page):
         if self.m.worker:
             return
         self.checked_rows()
-        if self.shared.isChecked():self.copy_settings()
-        selected=[self.rows()[max(0,self.table.currentRow())]]
+        if self.shared.isChecked() and self.resume_button.isHidden():self.copy_settings()
+        selected=book.expand([self.rows()[max(0,self.table.currentRow())]])
         if not self.preflight(pron.spoken_rows(selected,self.book_settings())):return
         self.preview_rows(selected)
 
@@ -711,7 +797,7 @@ class Book(Page):
         if p.is_file() and self.m.ask("Hủy mốc lượt đọc hiện tại? Các đoạn đã tạo, văn bản và bản xuất vẫn được giữ để có thể tái sử dụng."):
             if book.linked(p):
                 raise ValueError("Mốc sách là liên kết.")
-            p.unlink()
+            book.cancel_run(p)
             self.m.status.setText("Đã hủy lượt đọc.")
             self.m.bar.setValue(0)
             self.m.details.hide()
@@ -719,7 +805,7 @@ class Book(Page):
 
     def job_finished(self,worker):
         if getattr(worker,"cancel_book",False) and worker.error:
-            worker.book_marker.unlink(missing_ok=True)
+            book.cancel_run(worker.book_marker)
             self.m.status.setText("Đã hủy lượt đọc.")
             self.m.details.hide()
             self.m.bar.setValue(0)
@@ -729,7 +815,7 @@ class Book(Page):
 
     def open_output(self):
         if self.home:
-            folder(book.safe_dir(self.home,"Output"))
+            folder(self.last_output.parent if self.last_output else self.home)
         else:
             raise ValueError("Chưa có dự án sách.")
 
@@ -754,3 +840,46 @@ def install(m):
     m.book_index=m.tabs.addTab(scroll,"Đọc sách")
     m.tabs.currentChanged.connect(m.book.bottom)
     m.tabs.currentChanged.connect(lambda i:m.player.setVisible(i not in (6,m.property_index,m.book_index)))
+
+def review_changes(parent,text,result,notes):
+    d=QDialog(parent)
+    d.setWindowTitle("Duyệt thay đổi trước khi lọc")
+    d.resize(1040,560)
+    layout=QVBoxLayout(d)
+    lines=text.splitlines()
+    proposals={}
+    for n,reason,detail in notes:
+        item=proposals.setdefault(n,[[],lines[n-1]])
+        item[0].append(reason)
+        item[1]=detail.removeprefix(lines[n-1].strip()+" → ") if reason=="Chỉnh" else detail if reason=="Nối dòng" else ""
+    layout.addWidget(label(f"{len(proposals)} dòng • Bỏ chọn để giữ nguyên. Nhấp đúp cột Sau để sửa. Ô trống sẽ xóa dòng."))
+    table=QTableWidget(len(proposals),4)
+    table.setHorizontalHeaderLabels(["Dòng","Lý do","Trước","Sau"])
+    for c in [2,3]:table.horizontalHeader().setSectionResizeMode(c,QHeaderView.Stretch)
+    table.setColumnWidth(1,200)
+    for i,(n,(reasons,after)) in enumerate(proposals.items()):
+        for c,value in enumerate([str(n),", ".join(reasons),lines[n-1],after]):
+            cell=QTableWidgetItem(value)
+            cell.setToolTip(value)
+            if c!=3:cell.setFlags(cell.flags() & ~Qt.ItemIsEditable)
+            if not c:cell.setCheckState(Qt.Checked)
+            table.setItem(i,c,cell)
+    layout.addWidget(table)
+    def mark(state):
+        for i in range(table.rowCount()):table.item(i,0).setCheckState(state)
+    row(layout,btn("Chọn hết",lambda:mark(Qt.Checked)),btn("Bỏ chọn",lambda:mark(Qt.Unchecked)),btn("Hủy",d.reject),btn("Áp dụng",d.accept,True))
+    if not d.exec():return None,[]
+    chosen={n:table.item(i,3).text() for i,n in enumerate(proposals) if table.item(i,0).checkState()==Qt.Checked}
+    if chosen=={n:v[1] for n,v in proposals.items()}:return result,notes
+    out=[];applied=[]
+    for n,line in enumerate(lines,1):
+        if n not in chosen:
+            out.append(line)
+            continue
+        reasons=proposals[n][0]
+        value=chosen[n]
+        applied.append((n,", ".join(reasons),line+" → "+value))
+        if not value:continue
+        if "Nối dòng" in reasons and out and out[-1]:out[-1]+=" "+value
+        else:out.append(value)
+    return "\n".join(out) if chosen else text,applied

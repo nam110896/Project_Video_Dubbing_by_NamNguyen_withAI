@@ -32,13 +32,7 @@ def test_browser(tmp_path,monkeypatch):
         with pytest.raises(ValueError):drive.browser_target(bad,str(p))
     with pytest.raises(ValueError):drive.browser_target(LINK,str(tmp_path/'missing.mp4'))
     a=QApplication.instance() or QApplication([])
-    w=Window();c=w.cloud
-    calls=[]
-    monkeypatch.setattr(tools229.QDesktopServices,"openUrl",lambda u:calls.append(u.toString()) or True)
-    monkeypatch.setattr(c,"reveal",calls.append)
-    c.pref.remove('tool28');c.link.setText(LINK);c.mp4.setText(str(p))
-    w.ask=lambda *_:True
-    c.direct("upload")
-    assert calls==[LINK,p] and "Chưa tải lên" in c.note.text() and p.read_bytes()==b'video'
-    assert not w.worker
+    w=Window()
+    assert not any("Drive" in w.tabs.tabText(i) for i in range(w.tabs.count()))
+    assert not hasattr(w,"cloud") and hasattr(w,"storage")
     w.close()

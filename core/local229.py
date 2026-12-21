@@ -121,7 +121,7 @@ def inventory(roots=(), session=None):
 
     def add(p, expected=None, kind="Nội bộ"):
         try:
-            if any((a/"VideoDubber.project.json").is_file() for a in Path(p).parents):return
+            if any((a/"VideoDubber.project.json").is_file() or (a/"book.json").is_file() for a in Path(p).parents):return
             k = key(p)
             if k in rows and (rows[k][0] == "input" or expected is None):
                 return
@@ -160,7 +160,7 @@ def inventory(roots=(), session=None):
             if role != "input":
                 add(Path(n), st, "Đã ghi nhận")
         for p in internal():
-            add(p)
+            add(p,kind="Đệm" if "Studio21" not in p.parts else "Nội bộ")
         for root in roots:
             for p in historical(root):
                 add(p, None, "Bản cũ")
@@ -203,3 +203,17 @@ def remove(items):
             except (OSError, ValueError):
                 failed.append(p)
     return deleted, failed
+
+def portable_cache(root):
+    """Only explicitly selected voice fragments in the open, idle project."""
+    from . import portable16 as pack
+    root=Path(root)
+    if not (root/pack.MANIFEST).is_file() or pack.linked(root):return {}
+    state=root/pack.STATE
+    if not state.is_dir() or pack.linked(state) or any(state.glob("*pending*.json")):return {}
+    result={}
+    for p in (root/pack.VOICES).glob("*.wav"):
+        if pack.WAV.fullmatch(p.name):
+            try:result[p]=(identity(p),"Đệm dự án")
+            except (ValueError,OSError):pass
+    return result

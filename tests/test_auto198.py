@@ -28,7 +28,15 @@ def test_automatic(tmp_path, clip, monkeypatch):
     w = Window()
     errors = []
     w.alert = errors.append
-    w.ask = lambda text: False
+    w.ask = lambda text: text.startswith("Quét lại video")
+    w.output.name.setText("Phim")
+    w.importer.set_roi((0,.75,1,1),True)
+    w.ocr.intro.setText("00:00:000")
+    w.ocr.outro.setText("00:00:000")
+    w.studio.backend.setCurrentText("Piper")
+    w.deep_model.setCurrentText(q.NAME)
+    for key in ("ai","render"):w.options.checks[key].setChecked(True)
+    w.options.checks["polish"].setChecked(False)
     w.video = clip
     w.output.path.setText(str(tmp_path))
     w.mixer.mode.setCurrentIndex(0)
@@ -44,6 +52,9 @@ def test_automatic(tmp_path, clip, monkeypatch):
         return [([rows[0]], dict(rows[0], text="Xin chào bạn"))]
 
     monkeypatch.setattr(ai, "review", review)
+    from core import subtitle_detector
+    current=w.editor.rows()
+    monkeypatch.setattr(subtitle_detector,"scan",lambda *a,**kw:current)
     w.auto_process()
     limit = time.monotonic() + 45
     while w.worker and time.monotonic() < limit:

@@ -82,7 +82,7 @@ def english_cfg(settings):
     from .book27 import cfg_for_voice
     voice=settings.get('english',ENGLISH[0])
     if voice not in ENGLISH:raise ValueError("Chọn lại giọng Anh.")
-    return cfg_for_voice(dict(settings,voice=voice,backend='Piper' if voice==ENGLISH[0] else 'Edge TTS',price=0,pitch=0,dict=''))
+    return dict(native_en=settings.get("native_en",False),**cfg_for_voice(dict(settings,voice=voice,backend='Piper' if voice==ENGLISH[0] else 'Edge TTS',price=0,pitch=0,dict='')))
 
 def generate_ordered(tasks,secret,job,stats,allowed,retry):
     from tts.voice_manager import generate
@@ -117,6 +117,7 @@ def generate_ordered(tasks,secret,job,stats,allowed,retry):
                             job.check()
                             if not valid(tmp):raise ValueError('Piper English: WAV lỗi')
                             tmp.replace(path);stats['generated']+=len(text)
+                            if getattr(job,"created",None):job.created(path)
                         finally:tmp.unlink(missing_ok=True)
                     else:stats['cached']+=len(text)
                     job.report((i+1)/len(group),'Piper English')

@@ -45,7 +45,15 @@ class Worker(QThread):
 
     def run(self):
         try:
-            self.result = self.fn(self.job)
+            while True:
+                try:
+                    self.result = self.fn(self.job)
+                    break
+                except Exception as exc:
+                    if not getattr(self.job,"allow_retry",False) or not getattr(self,"restartable",False):raise
+                    self.job.report=self.update
+                    if not self.job.wait_retry(exc,(self.fraction or 0)/100,self.step.split(" • ")[0] or "Xử lý"):raise
+                    self.job.process=None
         except Exception as e:
             self.error = e
             logging.error("Tác vụ: %s", type(e).__name__)
@@ -66,7 +74,7 @@ class Window(QMainWindow):
         self.download_ai = btn("Tải AI", lambda: open_setup(self, True))
         self.install_ai = btn("Cài AI", lambda: open_setup(self, False))
         self.generated_files = {}
-        self.setWindowTitle(TITLE + "  •  2.2.30")
+        self.setWindowTitle(TITLE + "  •  2.2.32")
         self.resize(1330, 805)
         self.setAcceptDrops(True)
         self.worker = self.video = None
@@ -139,12 +147,14 @@ class Window(QMainWindow):
         row(layout, self.status, self.details, self.clock)
         self.stop.hide()
         process15.install(self)
-        self.book_retry=btn("Tiếp tục đọc",lambda:self.book.start(),True)
+        self.retry_now=btn("Thử ngay",lambda:self.worker.job.retry_now.set() if self.worker else None)
+        self.retry_now.hide()
+        self.book_retry=btn("Tiếp tục đọc",lambda:self.book.start(resuming=True),True)
         self.book_cancel=btn("Hủy lượt đọc",lambda:self.book.cancel_active())
         self.book_cancel.setObjectName("wipe")
         self.book_retry.hide()
         self.book_cancel.hide()
-        row(layout, self.bar, self.queue, self.resume_button, self.stop, self.discard_button,self.book_retry,self.book_cancel)
+        row(layout, self.bar, self.queue, self.resume_button, self.stop, self.discard_button,self.retry_now,self.book_retry,self.book_cancel)
         import sys
 
         from . import defaults
@@ -252,7 +262,7 @@ class Window(QMainWindow):
             return
 
         project_lock=project16.prepare(self,root)
-        from_trim = self.tabs.currentIndex()==11
+        from_trim = self.tabs.currentIndex()==10
         def done(v):
             home = None
             if not root:
@@ -308,7 +318,7 @@ class Window(QMainWindow):
             self.status.setText("Đã lưu dự án • " + str(self.workspace.portable or self.workspace.home))
             process15.refresh(self)
             if self.catalog:self.status.setText("Đã tìm thấy lượt đang dở • Chọn lượt rồi bấm Tiếp tục")
-            if from_trim:self.tabs.setCurrentIndex(11)
+            if from_trim:self.tabs.setCurrentIndex(10)
 
         def read_video(j):
             if root:
@@ -387,7 +397,7 @@ class Window(QMainWindow):
             if path:
                 self.load(path, data)
 
-    def run(self, fn, done, *, stage=None, args=None, no_retry=False):
+    def run(self, fn, done, *, stage=None, args=None, no_retry=False, book_backend=None):
         if self.worker:
             return
         path=getattr(self,"pending_voice",None)
@@ -395,6 +405,9 @@ class Window(QMainWindow):
             path=process15.begin(self,stage,args or {})
         worker=Worker(fn)
         worker.no_retry=no_retry
+        worker.job.retry_limit=int(self.storage.retry.value()) if hasattr(self,"storage") else 3
+        worker.restartable=bool(path or book_backend)
+        worker.job.allow_retry=(book_backend or self.studio.backend.currentText()) not in ("Azure","Google") and stage not in ("gpt","lab","translate")
         process15.running(self,worker,path)
         self.player.pause()
         self.listen.stop()
@@ -443,6 +456,7 @@ class Window(QMainWindow):
 
     def progress(self, f, msg):
         now = time.monotonic()
+        self.retry_now.setVisible(bool(self.worker) and "Thử lại sau " in msg)
         self.status.setText(msg)
         self.bar.setRange(0, 100 if f or msg.startswith("AI đang duyệt") else 0)
         self.bar.setValue(round(f * 100))
@@ -475,6 +489,7 @@ class Window(QMainWindow):
             "Thời gian xử lý " + stamp(round(time.monotonic() - self.begin))[:8]
         )
         w, self.worker = self.worker, None
+        self.retry_now.hide()
         w.deleteLater()
         if w.error and getattr(w,"no_retry",False):self.done=None
         from .property_tab import lock_tabs
@@ -601,7 +616,24 @@ class Window(QMainWindow):
         self.listen.setSource(QUrl.fromLocalFile(str(path)))
         self.listen.play()
 
+    def check_mix(self,mp4=True):
+        from core.separate import MODEL
+        if self.mixer.mode.currentIndex() not in (2,4) or (mp4 and self.output.mp4_mode.currentIndex()==1) or MODEL.is_file():return True
+        choices=["Basic • Trộn giọng với tổng âm gốc","Mở Trộn âm để nhập mô hình","Tạm dừng"]
+        if mp4:choices.insert(0,f"MP4 Nhanh • Âm gốc {self.output.quick_original_pct.value()}%")
+        choice,ok=QInputDialog.getItem(self,"Thiếu Inst HQ 3","Giữ các đoạn giọng đã lưu. Chọn cách tiếp tục",choices,0,False)
+        if not ok:return False
+        if choice.startswith("MP4"):
+            self.output.mp4_mode.setCurrentIndex(1)
+            return True
+        if choice.startswith("Basic"):
+            self.mixer.mode.setCurrentIndex(3)
+            return True
+        if choice.startswith("Mở"):self.tabs.setCurrentIndex(4)
+        return False
+
     def generate(self, single, force=False, *, direct_mp4=False, prepared=None, auto_voice=False, delivery=None):
+        if direct_mp4 and not self.check_mix():return
         rows, cfg, tasks, q = self.quote(single,prepared)
         start = time.monotonic()
         if not single:
@@ -671,7 +703,7 @@ class Window(QMainWindow):
                 fitted, path, track = result
                 self.show_timing(rows, fitted)
                 self.output.last = path.parent
-                self.cloud.complete(path, auto_voice, delivery=delivery)
+                self.storage.complete(path, auto_voice, delivery=delivery)
             elif single:
                 self.play(result[0])
             else:
@@ -726,6 +758,7 @@ class Window(QMainWindow):
         )
 
     def preview_mix(self):
+        if not self.check_mix(False):return
         track = self.output.tracks.currentData()
         if track:
             v, rows = self.require(), self.editor.rows()
@@ -776,6 +809,7 @@ class Window(QMainWindow):
         if self.worker:
             return
         v = self.require()
+        if self.options.state()["render"] and not self.check_mix():return
         if not self.restarting and [w.value() for w in self.options.rect] != self.options.initial:
             self.options.apply_roi()
         roi = self.importer.selected_roi()
@@ -811,7 +845,7 @@ class Window(QMainWindow):
         # compatible; new runs respect the user's OCR checkboxes.
         scan_flags = saved_args.get("scan_flags", dict(dedupe=False, filter_noise=False)) if self.restarting else dict(
             dedupe=self.ocr.merge.isChecked(), filter_noise=self.ocr.noise.isChecked())
-        delivery = saved_args.get("delivery", self.cloud.delivery(True))
+        delivery = saved_args.get("delivery", self.storage.delivery(True))
         self.ocr.show_rate()
         if steps["render"] and not self.options.allow(cfg):
             return
@@ -986,7 +1020,7 @@ class Window(QMainWindow):
                 self.editor.undo_button.setEnabled(True)
                 self.output.last = path.parent
                 self.status.setText(f"Hoàn tất • {path.name} • {track.name}")
-                self.cloud.complete(path, True, delivery=delivery)
+                self.storage.complete(path, True, delivery=delivery)
 
             resume13.start(self,accepted,cfg,tasks,"auto_voice",args={"delivery": delivery})
             self.run(render, finished)
@@ -994,10 +1028,24 @@ class Window(QMainWindow):
         self.run(review, reviewed, stage="auto", args={"scan_flags":scan_flags, "delivery":delivery})
 
     def export(self, kind):
+        if not self.check_mix(kind=="mp4"):return
         track = self.output.tracks.currentData() if kind == "mp4" else None
+        standalone=False
         if track:
             v, rows = self.require(), self.editor.rows()
-            validate(rows, v["duration"])
+            if self.output.mp4_mode.currentIndex()==1:
+                try:
+                    if not rows:raise ValueError("Bảng thoại trống.")
+                    narration.verify(track,rows)
+                except ValueError as mismatch:
+                    standalone=self.ask(
+                        f"{mismatch}\n\n{Path(track).name}\n"
+                        f"Âm gốc {self.output.quick_original_pct.value()}% • MP3 100%\n"
+                        "Ghép trực tiếp MP3 đã căn sẵn? Chỉ kiểm tra thời lượng, không xác minh từng câu. "
+                        "Giữ bảng hiện tại và không xuất transcript kèm phim.\n\n"
+                        "Chọn Có để ghép hoặc Không để quay lại.")
+                    if not standalone:return
+            if not standalone:validate(rows, v["duration"])
             opts = dict(self.mixer.cfg(), track=track, fast_export=self.output.fast.isChecked(), quick_mp4=self.output.mp4_mode.currentIndex()==1,
                         quick_original_pct=self.output.quick_original_pct.value(),
                         delogo=self.output.delogo.isChecked(), quality=[0,18,23][self.output.quality.currentIndex()])
@@ -1011,7 +1059,9 @@ class Window(QMainWindow):
         meta.update(settings=self.workspace.snapshot(), source=self.lab.raw())
 
         def action(j):
-            if track:
+            if standalone:
+                fitted, clips = narration.standalone(track,v,j), []
+            elif track:
                 fitted, clips = narration.selected(track, rows, v, j), []
             else:
                 fitted, clips = align(rows, paths, v["duration"], opts, j)
@@ -1025,7 +1075,7 @@ class Window(QMainWindow):
                 self.status.setText("Đã xuất với bản đọc • " + Path(track).name)
             self.output.last = path.parent if kind == "mp4" else path
             if kind == "mp4":
-                return self.cloud.complete(path)
+                return self.storage.complete(path,delivery={"clean":False} if standalone else None)
             store.remember(*path.iterdir())
             if self.ask("Đã xuất thành công. Mở thư mục?\n" + str(path)):
                 folder(self.output.last)

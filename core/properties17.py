@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-VERSION = "2.2.30"
+VERSION = "2.2.32"
 GB = 1024 ** 3
 
 
@@ -152,7 +152,7 @@ def _process_reader():
     handle.argtypes = []
     handle.restype = ctypes.c_void_p
     read = ctypes.WinDLL("psapi.dll")["GetProcessMemoryInfo"]
-    read.argtypes = [ctypes.c_void_p, ctypes.POINTER(Counters), ctypes.c_uint32]
+    read.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32]
     read.restype = ctypes.c_int
     return handle, read
 

@@ -54,6 +54,8 @@ def main():
         for name in ("app", "core", "config", "tts", "vieneu", "vieneu_utils", "assets"):
             shutil.copytree(ROOT/name, internal/name, dirs_exist_ok=True,
                             ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        for retired in ("link28.py","drive229.py"):
+            (internal/"core"/retired).unlink(missing_ok=True)
         models = internal/"models"
         for filename, expected in json.loads((models/"model_manifest.json").read_text())["sha256"].items():
             if hashfile(models/filename) != expected:
