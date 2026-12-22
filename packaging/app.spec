@@ -4,6 +4,7 @@ data = [(str(root/p),p) for p in ('assets','bin','notices','models')]
 from PyInstaller.utils.hooks import collect_all,copy_metadata
 data.extend([(str(root/"app"/name),"app") for name in ("Skill_VietCheck_v6.md","Mau_lenh_VietCheck_v6.txt")])
 data.append((str(root/'vieneu'/'assets'),'vieneu/assets'))
+data.append((str(root/'core'/'cleaning_rules302.json'),'core'))
 dlls=[]
 imports=[]
 for pkg in ['sea_g2p','edge_tts','piper','tesserocr','onnxruntime','azure.cognitiveservices.speech','google.cloud.texttospeech','_soundfile_data']:

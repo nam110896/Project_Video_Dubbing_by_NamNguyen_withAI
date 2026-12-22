@@ -14,10 +14,21 @@ def require_model(model, job, ai, q, inv):
             raise ValueError(f"Chưa có model {model} trên Ollama. Cài model hoặc chọn lại trong Cài đặt.")
 
 
-def describe(m, delivery=None):
+def workflow_steps(m):
+    from core.ocr_engine import FOREIGN
+    steps=dict(m.options.state())
+    route=getattr(m,"route301","")
+    if route in ("full301","review301"):
+        steps.update(ai=True,render=route=="full301")
+        if m.ocr.engine.currentText() in FOREIGN:
+            steps["polish"]=True
+    return steps
+
+
+def describe(m, delivery=None, steps=None):
     o = m.ocr
     engine = o.engine.currentText()
-    steps = m.options.state()
+    if steps is None: steps = workflow_steps(m)
     selected = m.deep_model.currentText()
     model = o.language_translator.currentText() if engine in FOREIGN else selected if steps["ai"] else "Tắt AI"
     if steps["polish"]:

@@ -142,7 +142,7 @@ class VietReader:
         return answer
 
 
-def outlined(part):
+def outlined(part, limit=2):
     # Locate rows of bright, dark-bordered letters by their shared baseline.
     gray = cv2.min(part[:, :, 1], part[:, :, 2])
     n, lab, stats, _ = cv2.connectedComponentsWithStats((gray > 184).astype("uint8"))
@@ -153,7 +153,7 @@ def outlined(part):
     valid[0] = False
     body = valid & (h >= 10) & (a >= 42) & (w < 1.9 * h)
     out = []
-    while body.sum() >= 4 and len(out) < 2:
+    while body.sum() >= 4 and len(out) < limit:
         bottom = y + h
         hist = np.bincount(bottom[body], minlength=len(gray) + 1)
         peak = np.convolve(hist, [1, 1, 1, 1, 1], mode="same").argmax()

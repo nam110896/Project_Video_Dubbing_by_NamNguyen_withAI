@@ -53,7 +53,11 @@ def clean_scan(rows, dedupe):
         elif len(group) == 1:
             output.extend(group)
         else:
+            from .multiline34 import fragment
             winner = max(group, key=quality)
+            for candidate in group:
+                if fragment(winner["text"],candidate["text"]) and candidate["confidence"]>=.55:
+                    winner = candidate
             output.append(
                 dict(
                     winner,
@@ -79,6 +83,7 @@ def scan(
     keep_raw=False,
     filter_noise=False,
     span=None,
+    safe_clean=False,
 ):
     begin, dur = span or (0, video["duration"])
     if not 0 <= begin < dur <= video["duration"] + 0.0005:
@@ -97,6 +102,7 @@ def scan(
     hz = 10 if fps > 1 else fps
     step = round(hz / fps)
     key = digest(["v13", video["key"], roi, backend, float(fps), threshold, dedupe])
+    if safe_clean:key=digest([key,"clean302"])
     if chinese:
         key = digest([key, "zh212"])
     if video.get("masks"):
@@ -145,7 +151,7 @@ def scan(
     def checkpoint():
         save(
             cp,
-            rows if foreign else combine(rows, dedupe),
+            rows if foreign or safe_clean else combine(rows, dedupe),
             raw=rows,
             prev=prev,
             next_sample=i,
@@ -173,13 +179,14 @@ def scan(
                     now = round(begin + k / hz, 6)
                     current = screen.read(img, now)
                     text, score, _ = current
+                    partial = (foreign or backend == DEEP) and getattr(screen.engine,"incomplete",False)
 
                     def matches(a, b):
                         if not a[0] or not b[0]:
                             return not a[0] and not b[0]
                         return (
                             equivalent(a[0], b[0])
-                            if dedupe and not foreign
+                            if dedupe and not foreign and not safe_clean
                             else a[0] == b[0]
                         )
 
@@ -202,12 +209,16 @@ def scan(
                             rows[-1]["end"] = round(at, 3)
                         if text:
                             rows.append(cue(at, min(now + 1 / fps, dur), text, score))
+                            if partial:
+                                rows[-1]["incomplete"] = True
                     elif text and rows:
                         rows[-1]["end"] = round(min(now + 1 / fps, dur), 3)
                         if (score > rows[-1]["confidence"] if foreign else merit(cue(now, now + 1 / fps, text, score)) > merit(
                             dict(rows[-1], start=now, end=now + 1 / fps)
                         )):
                             rows[-1].update(text=text, original=text, confidence=score)
+                            if not partial:
+                                rows[-1].pop("incomplete",None)
                     prev = current
                     i += 1
                     buf.clear()
@@ -235,16 +246,20 @@ def scan(
     )
     if backend in (DEEP,EN_DEEP):
         job.report(1, "Hoàn tất đối chiếu khung hình")
-    filtered = [r for r in checked if not symbol_noise(r["text"])]
-    if filter_noise and not chinese:
+    filtered = checked if safe_clean else [r for r in checked if not symbol_noise(r["text"])]
+    if filter_noise and not chinese and not safe_clean:
         from .noise import proposals as remove_noise
 
         filtered = [b for _, b in remove_noise(filtered, not foreign) if b]
     result = (
         stabilize(filtered)
         if chinese
-        else (filtered if foreign else clean_scan(filtered, dedupe))
+        else (filtered if foreign or safe_clean else clean_scan(filtered, dedupe))
     )
+    if foreign or backend == DEEP:
+        for item in result:
+            if item.get("incomplete"):
+                item.update(status="ocr", review="Needs Review • Có thể thiếu dòng", confidence=min(.45,threshold*.8))
     if rows and not result and filter_noise:
         raise ValueError(
             "Không còn câu sau khi lọc. Bỏ chọn tự lọc rồi nhấn Tiếp tục bản quét để kiểm tra."

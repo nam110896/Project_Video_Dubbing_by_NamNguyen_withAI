@@ -179,6 +179,11 @@ class Storage:
         m = self.m
         path = Path(path)
         flags = self.delivery(auto) if delivery is None else delivery
+        if getattr(m,"background30",False):
+            if not path.is_file() or not path.stat().st_size:raise ValueError("MP4 chưa hoàn tất")
+            m.result30=str(path)
+            # Only remove current-run artifacts after export success. Check pending references again.
+            flags=dict(flags,clean=flags.get("clean",False) and not m.workspace.portable)
         release=self.release.isChecked()
         clean = flags.get("clean",False) and path.is_file() and path.stat().st_size>0
         items = m.generated_files.copy()
@@ -218,6 +223,7 @@ class Storage:
 
     def wipe(self):
         m = self.m
+        if getattr(m,"dashboard_protected",lambda:False)():raise ValueError("Hãy hoàn tất hoặc gỡ các lượt trong Queue trước khi vệ sinh toàn bộ.")
         if m.worker or not m.workspace.flush(True):
             return
         roots = {Path.home() / "Videos" / "VietDub", Path(m.output.path.text())}
@@ -329,7 +335,7 @@ def install(m):
     m.tabs.currentChanged.connect(nav.setCurrentIndex)
     header = m.centralWidget().layout().itemAt(0).layout()
     header.insertWidget(1, nav)
-    header.itemAt(0).widget().setText("Video Dubber Pro   •   2.2.32")
+    header.itemAt(0).widget().setText("Video Dubber Pro   •   3.0.2")
     header.setStretch(0, 3)
     header.setStretch(1, 2)
     for i in (2, 3, 4):

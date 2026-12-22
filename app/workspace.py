@@ -3,6 +3,7 @@
 import json, logging, shutil, time
 from config.settings import DATA, digest, TITLE
 from core.subtitle_manager import atomic
+from core.transcript33 import load_rows, save_rows
 from core.watermark import checked
 from .widgets import *
 from . import defaults
@@ -31,7 +32,10 @@ class Workspace(Page):
         super().__init__(m)
         self.root = DATA / "Studio21"
         self.home = self.root / "Draft"
-        self.session = self.root / "session.json"
+        if getattr(m,"background30",False):
+            self.home = self.root / "Queue"/"RunnerDraft"
+        self.failed_home = None
+        self.session = self.root / ("Queue/worker.json" if getattr(m,"background30",False) else "session.json")
         self.profiles = self.root / "Profiles"
         self.profiles.mkdir(parents=True, exist_ok=True)
         self.profile = combo(
@@ -116,6 +120,7 @@ class Workspace(Page):
         m = self.m
         return dict(
             base=defaults.capture(m),
+            delogo=m.output.delogo.isChecked(),
             intro=m.ocr.intro.text(),
             outro=m.ocr.outro.text(),
             tts=m.studio.cfg(),
@@ -130,6 +135,7 @@ class Workspace(Page):
             loud=m.loud.isChecked(),
             ai=m.deep_model.currentText(),
             steps=m.options.state(),
+            cleaning_mode=m.options.cleaning302.currentData(),
         )
 
     def apply(self, d):
@@ -153,6 +159,7 @@ class Workspace(Page):
         m.output.path.setText(str(self.portable/pack.OUTPUT) if getattr(self,"portable",None) else d["folder"])
         m.output.quality.setCurrentIndex(d["quality"])
         m.output.fast.setChecked(d["fast"])
+        m.output.delogo.setChecked(bool(d.get("delogo") and m.player.view.masks))
         m.output.restore_mp4_mode(d)
         m.lab.restore(d["lab"])
         from core.offline_nmt import NAME as NMT
@@ -163,6 +170,7 @@ class Workspace(Page):
         m.loud.setChecked(d["loud"])
         m.deep_model.setCurrentText(d["ai"])
         m.options.restore(d.get("steps", {}))
+        m.options.cleaning302.setCurrentIndex(max(0,m.options.cleaning302.findData(d.get("cleaning_mode","balanced"))))
 
     def start(self):
         initial = self.snapshot()
@@ -263,6 +271,10 @@ class Workspace(Page):
         m.lab.original = p.read_bytes().decode("utf8") if p.exists() else ""
         m.lab.source.setPlainText(m.lab.original)
         m.lab.refresh()
+        state = read(self.home / "project.json", {})
+        if state.get("transcript", "").endswith("_transcript.txt"):
+            m.editor.fill(load_rows(self.home, state))
+            return
         d = read(self.home / "transcript.json", {})
         if d.get("rows"):
             m.editor.fill(d["rows"])
@@ -276,7 +288,7 @@ class Workspace(Page):
             self.refresh_known(self.portable or self.home)
             self.note.setText(str(self.portable or self.home))
             if not self.portable:
-                self.m.setWindowTitle(TITLE + "  •  2.2.32  •  " + self.home.name)
+                self.m.setWindowTitle(TITLE + "  •  3.0.2  •  " + self.home.name)
             if hasattr(self.m, "project_location"):
                 self.m.project_location.setText(str(self.portable or self.home))
             p = self.home / "project.json"
@@ -295,9 +307,14 @@ class Workspace(Page):
                 self.m.editor.extend.setChecked(d.get("extend", True))
                 self.m.output.name.setText(d.get("name", Path(self.last).stem))
                 self.m.output.delogo.setChecked(
-                    bool(d.get("delogo") and v.get("masks"))
+                    bool(d.get("delogo",self.m.output.delogo.isChecked()) and v.get("masks"))
                 )
-                self.restore_files()
+                try:
+                    self.restore_files()
+                except Exception:
+                    self.failed_home = self.home
+                    raise
+                self.failed_home = None
                 self.restore_tab(d)
             else:
                 if data.get("settings"):
@@ -350,12 +367,22 @@ class Workspace(Page):
         try:
             if getattr(self,"portable",None) and not (self.portable/pack.MANIFEST).is_file():
                 raise ValueError("Thư mục dự án không còn kết nối.")
-            if self.dirty or force:
-                p = self.home / "transcript.json"
+            if self.home == getattr(self,"failed_home",None) and m.video:
+                if not m.editor.table.rowCount():
+                    return True  # Never save the empty editor over a failed import.
+                raise ValueError("Chưa đọc được bảng đã lưu. Xuất TXT riêng trước khi mở lại dự án.")
+            state = read(self.home / "project.json", {}) if m.video else {}
+            info = {k:state[k] for k in ("transcript","ocr_metadata","text_sha256") if k in state}
+            if self.dirty or force or (m.video and not info):
                 rows = m.editor.rows()
-                if p.exists() and read(p)["rows"] != rows:
-                    self.archive(p)
-                put(p, dict(rows=rows))
+                if m.video:
+                    state["video"] = m.video
+                    info = save_rows(self.home, state, rows)
+                else:
+                    p = self.home / "transcript.json"
+                    if p.exists() and read(p)["rows"] != rows:
+                        self.archive(p)
+                    put(p, dict(rows=rows))
                 src = self.home / "source.txt"
                 text = m.lab.raw()
                 if src.exists() and src.read_bytes().decode("utf8") != text:
@@ -363,7 +390,6 @@ class Workspace(Page):
                 if not src.exists() or src.read_bytes().decode("utf8") != text:
                     atomic(src, text)
                 put(self.home / "source_name.json", dict(name=m.lab.source_name, ext=m.lab.source_ext))
-                self.dirty = False
             cfg = self.snapshot()
             if m.video:
                 put(
@@ -378,7 +404,7 @@ class Workspace(Page):
                         tab=m.tabs.currentIndex(),
                         tab_name=m.tab_keys[m.tabs.currentIndex()] if hasattr(m,"tab_keys") else m.tabs.tabText(m.tabs.currentIndex()),
                         delogo=m.output.delogo.isChecked(),
-                        transcript="transcript.json",
+                        **info,
                     ),
                 )
             else:
@@ -394,8 +420,10 @@ class Workspace(Page):
                     "global": self.global_cfg,
                 },
             )
+            self.dirty = False
             return True
         except Exception as e:
+            self.dirty = True
             logging.exception("Autosave")
             m.status.setText("Chưa lưu • " + str(e))
             return False

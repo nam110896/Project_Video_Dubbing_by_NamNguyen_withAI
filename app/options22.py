@@ -12,15 +12,17 @@ class Settings(Page):
         title(self.box, "Cài đặt")
         row(
             self.box,
-            btn("Lưu", self.save, True),
-            btn("Đặt làm mặc định", self.make_default),
+            btn("Lưu cài đặt", self.make_default, True),
+            btn("Khôi phục cài đặt đã lưu", self.restore_saved),
             btn("Khôi phục mặc định gốc", lambda: m.workspace.reset()),
         )
         self.box.addWidget(
             label(
-                "Lưu áp dụng cho phim hiện tại. Đặt làm mặc định dùng cho phim mới. Phim cũ giữ cấu hình riêng."
+                "Lưu áp dụng cho phim hiện tại, lần mở sau và phim mới. Phim cũ giữ cấu hình riêng."
             )
         )
+        self.summary35=label("")
+        self.box.addWidget(self.summary35)
         self.links = []
         self.checks = {}
         title(self.box, "Giọng đọc và âm lượng")
@@ -95,6 +97,11 @@ class Settings(Page):
             btn("Áp dụng vùng", self.apply_roi),
             btn("Vẽ vùng / vùng né", lambda: m.tabs.setCurrentIndex(0)),
         )
+        title(self.box, "Thanh lọc V2")
+        from .cleaning302_ui import mode_box, open_dictionary
+        self.cleaning302=mode_box()
+        row(self.box,self.cleaning302,btn("Cập nhật dữ liệu Thanh lọc",lambda:open_dictionary(self)))
+        self.box.addWidget(label("Cân bằng: Python sửa quy tắc đã kiểm định. Chuyên sâu: kiểm tra thêm câu nghi vấn bằng AI trong lượt có AI."))
         title(self.box, "Các bước xử lý")
         for k, title_ in [
             ("first", "Thanh lọc trước AI"),
@@ -127,8 +134,8 @@ class Settings(Page):
         row(
             self.box,
             btn("Chọn thư mục", m.output.select),
-            btn("Lưu", self.save, True),
-            btn("Đặt làm mặc định", self.make_default),
+            btn("Lưu cài đặt", self.make_default, True),
+            btn("Khôi phục cài đặt đã lưu", self.restore_saved),
         )
         m.output.mp4_mode.currentIndexChanged.connect(self.update_export)
         m.output.quick_original_pct.valueChanged.connect(self.update_export)
@@ -243,11 +250,33 @@ class Settings(Page):
         m.status.setText("Đã lưu cài đặt")
 
     def make_default(self):
+        from .workspace import put
+        from .auto27 import describe
         self.save()
         ws = self.m.workspace
+        cfg = ws.snapshot()
+        if ws.portable:
+            cfg["folder"] = ws.base()["folder"]
+        put(ws.profile_path("default"),cfg)
+        ws.active = "default"
+        ws.global_cfg = cfg
         ws.profile.setCurrentText("default")
-        ws.store()
-        ws.flush(True)
+        if not ws.flush(True):
+            raise ValueError("Không lưu được phiên làm việc.")
+        masks = [" / ".join(f"{v*100:.2f}%" for v in r) for r in cfg["base"]["masks"]]
+        self.summary35.setText("Đã lưu cho lần mở sau và phim mới.\n"+describe(self.m)+"\nVùng né watermark • "+(" • ".join(masks) or "Không có"))
+
+    def restore_saved(self):
+        from .workspace import read
+        ws = self.m.workspace
+        saved = read(ws.profile_path("default"))
+        if not saved:
+            raise ValueError("Chưa có cài đặt mặc định đã lưu.")
+        ws.apply(saved)
+        self.reload()
+        ws.mark()
+        self.summary35.clear()
+        self.m.status.setText("Đã khôi phục cài đặt đã lưu")
 
     def allow(self, cfg):
         return True

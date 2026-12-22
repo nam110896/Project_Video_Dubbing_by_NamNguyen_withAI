@@ -1,0 +1,14 @@
+# UTF-8 • Xem trước và bỏ tích những câu không phù hợp ngữ cảnh.
+toup 123 = soup cua
+nói dôi = nói dối
+tồn thương = tổn thương
+thực sư = thực sự
+két hôn = kết hôn
+bí ấn = bí ẩn
+sắp xêp nội thật = sắp xếp nội thất
+tiệp tục = tiếp tục
+liêp khách = tiếp khách
+cảm thây = cảm thấy
+giao fiêp = giao tiếp
+xin chảo = xin chào
+hôm nayy = hôm nay

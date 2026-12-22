@@ -1,6 +1,7 @@
 import cv2, numpy as np
 from config.settings import model, MODELS, providers
 from .subtitle_processor import clean
+from .multiline34 import layout
 
 
 FOREIGN = {
@@ -46,6 +47,8 @@ def session(name):
 
 class OCR:
     def __init__(self, backend="PaddleOCR"):
+        self.foreign_cache = {}
+        self.lang = FOREIGN.get(backend)
         self.chinese = FOREIGN.get(backend) in ("chi_sim", "chi_tra")
         self.tess = None
         self.detail = None
@@ -66,6 +69,8 @@ class OCR:
                 )
             )
         self.last = None
+        self.incomplete = False
+        self.line_cache = {}
         if backend == "Tesseract" or backend in FOREIGN:
             import tesserocr
 
@@ -150,6 +155,13 @@ class OCR:
         key = hashlib.blake2b(part.tobytes(), digest_size=16).digest()
         if self.last and self.last[0] == key:
             return self.last[1]
+        self.incomplete=False
+        if self.lang:
+            from .foreign35 import read_lines
+            multi=read_lines(self,part,threshold)
+            if multi:
+                self.last=(key,multi)
+                return multi
         if self.chinese:
             from .chinese import StableReader
 
@@ -169,15 +181,29 @@ class OCR:
         if self.detail:
             from .viet_read import outlined
 
-            isolated = dict(outlined(part)) if boxes else {}
-            if self.detail.repeat(part, isolated) and self.last and self.last[1][0]:
-                return self.last[1]
-            boxes = list(isolated) or boxes
+            if self.deep:
+                isolated = dict(outlined(part,3))
+                boxes = layout(part,boxes,isolated)
+            else:
+                isolated = dict(outlined(part)) if boxes else {}
+                if self.detail.repeat(part, isolated) and self.last and self.last[1][0]:
+                    return self.last[1]
+                boxes = list(isolated) or boxes
+        self.incomplete = False
+        fresh = {}
         found = []
         for x, y, r, b in sorted(
-            sorted(boxes, key=lambda l: l[2] - l[0], reverse=True)[:2],
+            sorted(boxes, key=lambda l: l[2] - l[0], reverse=True)[:3 if self.deep else 2],
             key=lambda l: l[1],
         ):
+            key = None
+            if self.deep:
+                import hashlib
+                key = ((x,y,r,b),threshold,hashlib.blake2b(part[y:b,x:r].tobytes(),digest_size=16).digest())
+                if key in self.line_cache:
+                    fresh[key] = self.line_cache[key]
+                    found.append(fresh[key])
+                    continue
             best = ("", 0.0)
             if self.detail:
                 best = self.detail.line(part, (x, y, r, b))
@@ -203,6 +229,8 @@ class OCR:
                     )
                 if best[1] >= 0.62:
                     found.append((*best, (y + b) / 2 / part.shape[0]))
+                    if key and best[1]>=threshold:
+                        fresh[key] = found[-1]
                     continue
             for v in variants(part[y:b, x:r]):
                 txt, score = (self if self.tess else self.vietnamese).recognize(v)
@@ -225,12 +253,22 @@ class OCR:
                 txt, c = self.detail.recognize(255 - raw)
                 if c > best[1] and any(ch.isalnum() for ch in txt):
                     best = (txt, c)
+            if self.deep and len(boxes)>1 and best[1]<.5:
+                # Retry just the weak band with more margins and contrast.
+                from .adaptive import flexible
+                patch = part[y:b,max(0,x-8):r+8]
+                retry = flexible(self.detail,cv2.copyMakeBorder(patch,6,6,4,4,cv2.BORDER_REPLICATE))
+                if retry[1]>best[1]:
+                    best = retry
             if best[1] > 0.18:
                 found.append((*best, (y + b) / 2 / part.shape[0]))
+        if self.deep:
+            self.line_cache = fresh
+            self.incomplete = len(found)<len(boxes)
         if not found:
             return "", 0.0, 0.0
         return (
             " ".join(x[0] for x in found),
-            min(x[1] for x in found),
+            min(.45, threshold * .8) if self.incomplete else min(x[1] for x in found),
             sum(x[2] for x in found) / len(found),
         )

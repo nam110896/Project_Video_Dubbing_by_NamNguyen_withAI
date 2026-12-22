@@ -37,6 +37,7 @@ QHeaderView::section {background:#dce8f2;color:#183849;padding:5px}
 QProgressBar {background:#deebf5;color:#132c40;text-align:center;border:0}
 QProgressBar::chunk {background:#56c6b2}
 """
+TEXT.update({"MP4 • Giọng AI nâng cao":"MP4 • Advanced AI voice","Rà Soát OCR":"Review OCR","Quét phụ đề + Thanh lọc":"Scan and clean subtitles"})
 def translate(s):
     if s in TEXT:return TEXT[s]
     for a,b in (('MP4 Bình thường','Standard MP4'),('MP4 Nhanh','Fast MP4'),('Đã xuất •','Exported •'),('Không thành công','Failed'),('Lỗi:','Error:'),('Bước gần nhất','Last step'),('Thời gian xử lý','Elapsed'),('Đã chạy','Elapsed'),('Còn khoảng','Remaining'),('Đang ước tính…','Estimating…'),('đoạn • Tối đa 15 chữ/đoạn','segments • Up to 15 words each'),('Xóa đã chọn','Delete selected'),('lần/giây','scans/s'),('Tạo giọng và xuất','Generate and export'),('Âm gốc','Original audio'),('Dùng thông số trong Trộn âm','Use Audio Mix settings'),('Đã lưu dự án sách','Book project saved'),('Dừng tại Biên tập','Stop at Editor'),('Đã giữ tiến độ sách','Book progress saved'),('Bỏ đầu/cuối','Skip intro/outro'),('tin cậy','confidence'),('Vùng chữ (trái/trên/phải/dưới)','Region (left/top/right/bottom)'),('Gộp OCR','Merge OCR'),('Lọc rác','Filter noise'),('Thanh lọc trước/sau','Clean before/after'),('Tắt','Off'),('Bật','On')):
@@ -121,3 +122,12 @@ class Appearance(QObject):
             if e.type()==QEvent.Show and isinstance(w,QMessageBox) and w.parent()==self.m:
                 w.setText(translate(w.text()))
         return False
+
+TEXT.update({"Thanh lọc V2":"Transcript Cleaning V2","Cập nhật dữ liệu Thanh lọc":"Update cleaning data",
+"An toàn • Chuẩn hóa, đề xuất":"Safe • Normalize and flag","Cân bằng • Sửa lỗi đã kiểm định":"Balanced • Verified replacements",
+"Chuyên sâu • AI kiểm tra thêm":"Deep • AI-assisted review","Dữ liệu Thanh lọc • 3.0.2":"Cleaning dictionary • 3.0.2",
+"Nhập Excel":"Import Excel","Học từ transcript":"Learn from transcripts","Lưu tên bảo vệ":"Save protected names",
+"Duyệt làm gợi ý":"Approve as suggestion","Duyệt tự động":"Approve automatic fix","Xuất dữ liệu JSON":"Export JSON",
+"Chờ duyệt":"Pending review","Đã học":"Learned","Quy tắc / Cần duyệt":"Rules / Review",
+"Dùng gợi ý đã chọn":"Use selected suggestion","Giữ câu sau ở mốc đầu":"Keep later text at earliest time",
+"Tất cả quy tắc":"All rules","Ưu tiên chạy thử":"Trial candidates","Có đề xuất":"Has changes","Cần duyệt":"Needs review"})

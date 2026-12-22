@@ -74,9 +74,10 @@ class Window(QMainWindow):
         self.download_ai = btn("Tải AI", lambda: open_setup(self, True))
         self.install_ai = btn("Cài AI", lambda: open_setup(self, False))
         self.generated_files = {}
-        self.setWindowTitle(TITLE + "  •  2.2.32")
+        self.setWindowTitle(TITLE + "  •  3.0.2")
         self.resize(1330, 805)
         self.setAcceptDrops(True)
+        self.local_lock=None
         self.worker = self.video = None
         self.retry_keys = set()
         self.closing = False
@@ -264,9 +265,28 @@ class Window(QMainWindow):
         project_lock=project16.prepare(self,root)
         from_trim = self.tabs.currentIndex()==10
         def done(v):
-            home = None
-            if not root:
+            home = getattr(self,"batch_home",None)
+            if home is not None:
+                from .workspace import put
+                if home.exists():
+                    raise ValueError("Thư mục batch đã tồn tại. Mở lại bằng Edit.")
+                self.batch_home=None
+                home.mkdir(parents=True)
+                put(home/"project.json",dict(video=v))
+            elif not root:
                 home = projects25.local_home(self.workspace.root, v, local[0] if local else None)
+            if home and getattr(self,"queue_managed",False):
+                if not self.local_lock or home!=self.workspace.home:
+                    lock=project16.prepare(self,home)
+                    if self.local_lock:self.local_lock.unlock()
+                    self.local_lock=lock
+            if getattr(self,"queue_managed",False):
+                import shutil
+                base=home if home else root/pack.STATE
+                metadata=base/"project.json"
+                backup=base/"project.before-3.0.0.json"
+                if metadata.is_file() and not backup.exists() and not backup.is_symlink() and metadata.stat().st_size>256:
+                    shutil.copy2(metadata,backup)
             self.deep_last = None
             from core.watermark import checked
 
@@ -380,7 +400,7 @@ class Window(QMainWindow):
             if folder_of(Path(p)) or projects25.local_ref(self.workspace.root, Path(p)):
                 return self.load(p)
             data = json.loads(Path(p).read_text("utf8"))
-            if data.get("transcript") == "transcript.json":
+            if data.get("transcript") == "transcript.json" or data.get("transcript","").endswith("_transcript.txt"):
                 data = None
                 import json as js
 
@@ -400,6 +420,8 @@ class Window(QMainWindow):
     def run(self, fn, done, *, stage=None, args=None, no_retry=False, book_backend=None):
         if self.worker:
             return
+        if getattr(self,"dashboard_busy",lambda:False)() and fn.__name__!="read_video":
+            raise ValueError("FIFO đang dùng AI. Hãy tạm dừng hàng đợi trước khi chạy thủ công.")
         path=getattr(self,"pending_voice",None)
         if stage:
             path=process15.begin(self,stage,args or {})
@@ -431,6 +453,7 @@ class Window(QMainWindow):
         self.timer.start(1000)
         self.done = done
         self.worker = worker
+        if hasattr(self,"journal30"): self.journal30(path)
         self.book.bottom()
         worker.job.legacy_scan=stage=="ocr" and not self.restarting
         self.worker.job.vietcheck = self.editor.vietcheck.isChecked()
@@ -583,6 +606,7 @@ class Window(QMainWindow):
             self.listen.setSource(QUrl())
             self.player.shutdown()
             self.tmp.cleanup()
+            if self.local_lock:self.local_lock.unlock()
             if self.project_lock:self.project_lock.unlock()
             if hasattr(self,"book"):self.book.release()
             event.accept()
@@ -809,7 +833,9 @@ class Window(QMainWindow):
         if self.worker:
             return
         v = self.require()
-        if self.options.state()["render"] and not self.check_mix():return
+        from .auto27 import workflow_steps
+        steps = workflow_steps(self)
+        if steps["render"] and not self.check_mix():return
         if not self.restarting and [w.value() for w in self.options.rect] != self.options.initial:
             self.options.apply_roi()
         roi = self.importer.selected_roi()
@@ -838,7 +864,6 @@ class Window(QMainWindow):
         name = check_name(self.output.name.text().strip(), "mp4")
         names = parse_names(self.editor.names)
         preferred = self.deep_model.currentText().strip().removeprefix("Ollama/")
-        steps = self.options.state()
         from .workspace import read
         saved_args = read(self.restarting, {}).get("args", {}) if self.restarting else {}
         # Old pending jobs were scanned with these flags off. Keep their keys
@@ -860,7 +885,10 @@ class Window(QMainWindow):
         model = translator if foreign else preferred if steps["ai"] else None
         polish_model = preferred if steps.get("polish") else None
         from .auto27 import require_model, describe
-        summary = describe(self, delivery)
+        summary = describe(self, delivery, steps)
+        from core import cleaning302
+        cleaning=cleaning302.policy(self)
+        cleaning_home=self.workspace.home
 
         def review(j):
             j.report(0, summary)
@@ -885,6 +913,7 @@ class Window(QMainWindow):
                     dedupe=scan_flags["dedupe"],
                     filter_noise=scan_flags["filter_noise"],
                     span=span,
+                    safe_clean=cleaning is not None,
                 )
                 j.check()
                 report(
@@ -893,11 +922,14 @@ class Window(QMainWindow):
                     if foreign
                     else "2/7 Thanh lọc trước AI",
                 )
-                filtered = (
-                    rows
-                    if foreign or not steps["first"]
-                    else [b for _, b in filter_dialogue(rows) if b]
-                )
+                decisions=None
+                if cleaning is not None and not foreign:
+                    current=cleaning if steps["first"] else dict(cleaning,mode="safe")
+                    decisions=cleaning302.analyze(rows,current,merge=scan_flags["dedupe"],noise=scan_flags["filter_noise"],job=j,continuous_ocr=steps["first"])
+                    cleaning302.report(cleaning_home,"before-ai",decisions,cleaning)
+                    filtered=cleaning302.result(decisions) if steps["first"] else rows
+                else:
+                    filtered=rows if foreign or not steps["first"] else [b for _,b in filter_dialogue(rows) if b]
                 j.check()
                 if not filtered:
                     raise ValueError(
@@ -924,26 +956,39 @@ class Window(QMainWindow):
                             + ". Dùng Quét phụ đề rồi Dịch sang Việt để duyệt."
                         )
                 else:
-                    groups = (
-                        ai.review(filtered, names, model, j)
-                        if steps["ai"]
-                        else [([r], r) for r in filtered]
-                    )
+                    if cleaning is not None and steps["ai"] and decisions is not None:
+                        if steps["first"] and cleaning["mode"]!="safe":
+                            j.focus_ids=cleaning302.focus(decisions)
+                            if cleaning["mode"]=="deep":
+                                j.focus_ids.update(i for i,r in enumerate(filtered) if ai.suspicious(r,names))
+                        else:
+                            j.focus_ids=None
+                        groups=cleaning302.guard_ai(filtered,ai.review(filtered,names,model,j),cleaning)
+                    else:
+                        groups=ai.review(filtered,names,model,j) if steps["ai"] else [([r],r) for r in filtered]
             finally:
                 j.report = report
             j.check()
             report(0.96, "4/7 Thanh lọc sau AI")
             from core.vietcheck import marker
 
-            checked = [b for _, b in groups if b and not marker(b["text"])]
+            checked = [b for _, b in groups if b and (cleaning is not None or not marker(b["text"]))]
             info["review"] = ("Dịch • " if foreign else "Duyệt • ") + model if steps["ai"] or foreign else "Tắt"
             if steps.get("polish") and checked:
+                before_polish=checked
                 checked, used = ai.polish(checked, j, polish_model)
+                if cleaning is not None:
+                    checked=[b for _,b in cleaning302.guard_ai(before_polish,[([a],b) for a,b in zip(before_polish,checked)],cleaning)]
                 info["review"] += " + Việt → Việt • " + used
+            after=None
+            if cleaning is not None:
+                final_cfg=cleaning if steps["second"] else dict(cleaning,mode="safe")
+                after=cleaning302.analyze(checked,final_cfg,merge=scan_flags["dedupe"],noise=scan_flags["filter_noise"],job=j)
+                cleaning302.report(cleaning_home,"after-ai",after,cleaning)
             accepted = [
                 dict(b, status="approved")
                 for _, b in (
-                    filter_dialogue(checked, keep_short=foreign)
+                    [(d["group"],d["best"]) for d in after] if after is not None and steps["second"] else filter_dialogue(checked, keep_short=foreign)
                     if steps["second"]
                     else [([r], r) for r in checked]
                 )
@@ -953,6 +998,10 @@ class Window(QMainWindow):
                 raise ValueError(
                     "Không còn lời thoại sau khi lọc. Kiểm tra vùng quét hoặc dùng Quét phụ đề để duyệt thủ công."
                 )
+            partial_starts = {r["start"] for r in rows if r.get("incomplete")}
+            for entry in accepted:
+                if entry["start"] in partial_starts:
+                    entry.update(status="ocr",confidence=min(.45,threshold*.8),review="Needs Review • Có thể thiếu dòng")
             validate(accepted, v["duration"])
             j.check()
             return (
@@ -1025,15 +1074,16 @@ class Window(QMainWindow):
             resume13.start(self,accepted,cfg,tasks,"auto_voice",args={"delivery": delivery})
             self.run(render, finished)
 
-        self.run(review, reviewed, stage="auto", args={"scan_flags":scan_flags, "delivery":delivery})
+        self.run(review, reviewed, stage="auto", args={"scan_flags":scan_flags, "delivery":delivery, **({"cleaning302":cleaning} if cleaning is not None else {})})
 
     def export(self, kind):
-        if not self.check_mix(kind=="mp4"):return
+        direct = kind=="mp4" and getattr(self,"route301","")=="mux301" and self.cfg.get("standalone301",False)
+        if not direct and not self.check_mix(kind=="mp4"):return
         track = self.output.tracks.currentData() if kind == "mp4" else None
-        standalone=False
+        standalone=direct
         if track:
             v, rows = self.require(), self.editor.rows()
-            if self.output.mp4_mode.currentIndex()==1:
+            if not direct and self.output.mp4_mode.currentIndex()==1:
                 try:
                     if not rows:raise ValueError("Bảng thoại trống.")
                     narration.verify(track,rows)
@@ -1046,7 +1096,7 @@ class Window(QMainWindow):
                         "Chọn Có để ghép hoặc Không để quay lại.")
                     if not standalone:return
             if not standalone:validate(rows, v["duration"])
-            opts = dict(self.mixer.cfg(), track=track, fast_export=self.output.fast.isChecked(), quick_mp4=self.output.mp4_mode.currentIndex()==1,
+            opts = dict(self.mixer.cfg(), track=track, fast_export=self.output.fast.isChecked(), quick_mp4=direct or self.output.mp4_mode.currentIndex()==1,
                         quick_original_pct=self.output.quick_original_pct.value(),
                         delogo=self.output.delogo.isChecked(), quality=[0,18,23][self.output.quality.currentIndex()])
         else:
@@ -1187,3 +1237,13 @@ class Window(QMainWindow):
 
         self.run(clean, done,no_retry=True)
         self.stop.setEnabled(False)
+
+
+# The installed launcher imports Window by name. Keep that ABI for cumulative updates.
+import sys as _sys
+EditorWindow=Window
+if (getattr(_sys,"frozen",False) or Path(_sys.argv[0]).name=="main.py") and not any(x in _sys.argv for x in ("--setup-ai","--setup-qwen","--classic")):
+    if "--fifo3" in _sys.argv:
+        from .runner30 import Runner as Window
+    else:
+        from .dashboard30 import Dashboard as Window

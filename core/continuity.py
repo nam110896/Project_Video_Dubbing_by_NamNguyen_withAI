@@ -77,7 +77,7 @@ class Screen:
         mask = cv2.bitwise_and(
             cv2.inRange(ink, 158, 255), cv2.inRange(cv2.subtract(ink, dark), 58, 255)
         )
-        if getattr(self.engine, "adaptive", False):
+        if getattr(self.engine, "adaptive", False) or getattr(self.engine,"lang",None):
             # Reuse only identical images. A dark or colored subtitle can change without moving bright edges.
             return self.engine.read(img, (0, 0, 1, 1), self.threshold)
         if self.mask is not None and 0 < at - self.last_at < 1.5:

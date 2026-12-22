@@ -1,0 +1,263 @@
+"""Edit a staged copy. Hidden OCR rows stay in their original positions."""
+from PySide6.QtWidgets import QDialog
+from .widgets import *
+from core.subtitle_manager import stamp, validate, cue
+from core.subtitle_processor import clean
+
+
+class Details(QDialog):
+    def __init__(self, editor, rows, groups=None, cleaning=None, cleaning_cfg=None):
+        super().__init__(editor)
+        self.editor = editor
+        self.original = rows
+        self.yellow = groups is None
+        self.cleaning=cleaning
+        self.cleaning_cfg=cleaning_cfg
+        self.proposed={id(d["group"][0]):d.get("proposed") for d in cleaning or []}
+        self.reasons={id(d["group"][0]):" | ".join(d["codes"]+d["flags"]+[d["suggestion"]]) for d in cleaning or []}
+        self.setWindowTitle("Rà Soát OCR" if self.yellow else "Xem trước thanh lọc")
+        self.resize(1070, 620)
+        threshold = editor.m.ocr.conf.value()
+        self.entries = []
+        for group, best in (groups if groups is not None else [([r],r) for r in rows]):
+            r = group[0]
+            visible = not self.yellow or (r["confidence"] < threshold and r["status"]!="approved")
+            changed = best is None or len(group)>1 or best!=r
+            self.entries.append((group,best,visible,changed))
+        if not self.yellow:
+            self.entries.sort(key=lambda e:e[0][0]["start"])
+        box = QVBoxLayout(self)
+        self.note = label("")
+        box.addWidget(self.note)
+        box.addWidget(label("Ctrl / Shift để chọn nhiều dòng. Nhấp đúp vào lời thoại để sửa. Bỏ dấu chọn ở cột Áp dụng để giữ bản gốc."))
+        t = self.table = QTableWidget(0,8 if cleaning is not None else 7)
+        t.setHorizontalHeaderLabels(["Áp dụng","STT","Bắt đầu","Vai","OCR","Bản gốc","Lời thoại sau sửa"])
+        if cleaning is not None:t.setHorizontalHeaderItem(7,QTableWidgetItem("Quy tắc / Cần duyệt"))
+        t.setSelectionBehavior(QAbstractItemView.SelectRows)
+        t.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        t.verticalHeader().hide()
+        for i,w in enumerate((108,70,120,45,63)):
+            t.setColumnWidth(i,w)
+        for i in (5,6):
+            t.horizontalHeader().setSectionResizeMode(i,QHeaderView.Stretch)
+        self.order35=None
+        from .editor35 import sort_view
+        t.horizontalHeader().setSectionsClickable(True)
+        t.horizontalHeader().sectionClicked.connect(lambda c:sort_view(self,c) if c in (2,4) else None)
+        box.addWidget(t)
+        if cleaning is not None:
+            t.horizontalHeader().setSectionResizeMode(7,QHeaderView.Stretch)
+            self.filter302=combo(["Tất cả","Có đề xuất","Cần duyệt"])
+            self.filter302.currentIndexChanged.connect(self.filter_rows)
+            row(box,self.filter302,btn("Dùng gợi ý đã chọn",self.use_suggestion),btn("Giữ câu sau ở mốc đầu",lambda:self.change("duplicate")))
+        row(box,btn("Gộp đã chọn",lambda:self.change("merge")),
+            btn("Xóa đã chọn",lambda:self.change("delete")),
+            btn("Duyệt chọn",lambda:self.change("approve")),
+            btn("Đặt lại",self.reset),btn("Hủy",self.reject),
+            btn("Lưu và áp dụng",self.finish,True))
+        self.reset()
+
+    def reset(self):
+        self.work = self.entries.copy()
+        self.render()
+
+    def render(self):
+        t = self.table
+        t.setUpdatesEnabled(False)
+        t.setRowCount(0)
+        self.indices = []
+        for i,(group,best,visible,changed) in enumerate(self.work):
+            if not visible:
+                continue
+            n = t.rowCount()
+            self.indices.append(i)
+            t.insertRow(n)
+            r = group[0]
+            action = ("Xóa" if not best else "Gộp" if len(group)>1 else
+                      "Đã duyệt" if best["status"]=="approved" else "Sửa") if changed else "Giữ"
+            for k,v in enumerate((action,", ".join(str(x.get("id","")) for x in group),
+                                  stamp(r["start"]),r["speaker"],f'{r["confidence"]:.0%}',
+                                  " / ".join(x["text"] for x in group),best["text"] if best else "")):
+                item = QTableWidgetItem(v)
+                if k==4:item.setData(Qt.UserRole,r["confidence"])
+                item.setToolTip(v)
+                if k!=6 or best is None:
+                    item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+                if k==0 and changed:
+                    item.setCheckState(Qt.Checked)
+                t.setItem(n,k,item)
+            if self.cleaning is not None:
+                reason=self.reasons.get(id(r),"")
+                item=QTableWidgetItem(reason);item.setFlags(item.flags()&~Qt.ItemIsEditable);item.setToolTip(reason)
+                t.setItem(n,7,item)
+        t.setUpdatesEnabled(True)
+        if hasattr(self,"filter302"):self.filter_rows()
+        if self.order35:
+            from .editor35 import sort_view
+            sort_view(self,self.order35[0],True)
+        changes = sum(changed for _,_,visible,changed in self.work if visible)
+        self.note.setText(f"{t.rowCount()} mục hiển thị • {len(self.original)} dòng ban đầu • {changes} thay đổi" if t.rowCount() else "Không còn dòng vàng cần duyệt.")
+
+    def use_suggestion(self):
+        for n in {x.row() for x in self.table.selectionModel().selectedRows()}:
+            i=self.indices[n]
+            g,b,v,c=self.work[i]
+            text=self.proposed.get(id(g[0]))
+            if b and text and text!=b["text"]:
+                self.work[i]=(g,dict(b,text=text),v,True)
+                self.table.item(n,6).setText(text)
+                self.table.item(n,0).setText("Sửa")
+                self.table.item(n,0).setCheckState(Qt.Checked)
+        self.note.setText("Kiểm tra nội dung mới rồi Lưu và áp dụng.")
+
+    def filter_rows(self,*_):
+        if not hasattr(self,"filter302"):return
+        for n,i in enumerate(self.indices):
+            g,b,v,changed=self.work[i]
+            mode=self.filter302.currentIndex()
+            self.table.setRowHidden(n,mode==1 and not changed or mode==2 and not self.reasons.get(id(g[0]),""))
+
+    def collect(self):
+        result = self.work.copy()
+        for n,i in enumerate(self.indices):
+            group,best,visible,changed = self.work[i]
+            if changed and self.table.item(n,0).checkState()!=Qt.Checked:
+                result[i]=(group,None,visible,False)
+            elif best:
+                raw=self.table.item(n,6).text()
+                if self.cleaning is not None:
+                    from core.cleaning302 import normalize
+                    text=normalize(raw)
+                else:text=clean(raw)
+                if not text:
+                    raise ValueError("Lời thoại trống. Dùng Xóa đã chọn để bỏ dòng.")
+                if text!=best["text"]:
+                    result[i]=(group,dict(best,text=text,status="approved"),visible,True)
+        return result
+
+    def change(self,mode):
+        chosen = sorted(self.indices[x.row()] for x in self.table.selectionModel().selectedRows())
+        if len(chosen)<(2 if mode in ("merge","duplicate") else 1):
+            self.note.setText("Chọn ít nhất hai dòng để gộp." if mode=="merge" else "Hãy chọn dòng.")
+            return
+        try:
+            work = self.collect()
+            group = [r for i in chosen for r in work[i][0]]
+            active = [r for i in chosen for r in self.expand(work[i])]
+            if mode in ("merge","duplicate"):
+                if len(active)<2 or len({r["speaker"] for r in active})!=1:
+                    raise ValueError("Cần ít nhất hai lời thoại cùng vai. Bỏ dấu Xóa để giữ dòng trước khi gộp.")
+                start = min(r["start"] for r in active)
+                end = max(r["end"] for r in active)
+                # A hidden line must not be covered by a new extended cue.
+                set_chosen = set(chosen)
+                others = [r["start"] for i,e in enumerate(work) if i not in set_chosen
+                          for r in self.expand(e) if start<r["start"]<end]
+                if others:
+                    end = min(others)
+                if mode=="duplicate":
+                    if len(active)!=2 or chosen[1]!=chosen[0]+1 or active[-1]["start"]-active[0]["end"]>5:
+                        raise ValueError("Chọn hai câu liên tiếp cùng lượt nói trong 5 giây.")
+                merged = cue(start,end,active[-1]["text"] if mode=="duplicate" else " ".join(r["text"] for r in active),
+                             min(r["confidence"] for r in active),active[0]["speaker"],True)
+                merged.update(id=active[0]["id"],original=" / ".join(r["original"] for r in group))
+                work[chosen[0]] = (group,merged,True,True)
+                for i in reversed(chosen[1:]):
+                    del work[i]
+            else:
+                for i in reversed(chosen):
+                    g,b,_,_ = work[i]
+                    if mode=="delete":
+                        work[i]=(g,None,True,True)
+                    elif b:
+                        work[i]=(g,dict(b,status="approved"),True,True)
+            self.work = [(g,b,v,c) for g,b,v,c in work if b is not None or c]
+            for g,b,v,c in work:
+                if b is None and not c:
+                    self.work.extend(([r],r,v,False) for r in g)
+            self.work.sort(key=lambda e:e[0][0]["start"])
+            self.render()
+        except ValueError as exc:
+            self.note.setText(str(exc))
+
+    @staticmethod
+    def expand(entry):
+        g,b,_,changed = entry
+        return [b] if b else ([] if changed else g)
+
+    def finish(self):
+        try:
+            rows = sorted((r for e in self.collect() for r in self.expand(e)),key=lambda r:r["start"])
+            m = self.editor.m
+            if rows:
+                validate(rows,m.require()["duration"])
+            elif not m.ask("Xóa toàn bộ lời thoại?"):
+                return
+            self.editor.fill(rows)
+            self.editor.snapshot = self.original
+            self.editor.undo_button.setEnabled(True)
+            if not m.workspace.flush(True):
+                self.editor.fill(self.original)
+                self.note.setText(m.status.text())
+                return
+            if self.cleaning is not None:
+                try:
+                    from core.cleaning302 import report, learned
+                    report(m.workspace.home,"manual",self.cleaning,self.cleaning_cfg)
+                    import json,time
+                    from core.subtitle_manager import atomic
+                    atomic(m.workspace.home/"Cleaning"/"History"/(str(time.time_ns())+".json"),json.dumps({"before":self.original,"after":rows},ensure_ascii=False))
+                    learned(self.original,rows,str(m.workspace.home.name))
+                except Exception as exc:
+                    self.note.setText("Đã lưu transcript • "+str(exc))
+            from .workspace import read
+            path = m.workspace.home / read(m.workspace.home / "project.json")["transcript"]
+            m.status.setText(f"Đã lưu {len(rows)} dòng • {path}")
+            self.editor.receipt.setText(m.status.text())
+            self.accept()
+        except ValueError as exc:
+            self.note.setText(str(exc))
+
+
+class Advanced(QDialog):
+    def __init__(self,editor):
+        super().__init__(editor)
+        self.setWindowTitle("Tạo thẳng MP4 • Giọng AI nâng cao")
+        self.resize(520,420)
+        s = self.studio = editor.m.studio
+        box = QVBoxLayout(self)
+        box.addWidget(label(f"{s.backend.currentText()} • Dùng chung với Giọng AI. Đổi bộ đọc và thiết lập tài khoản trong tab Giọng AI."))
+        form = QFormLayout()
+        box.addLayout(form)
+        self.controls = []
+        for title,w in [(f"Vai {k}",v) for k,v in s.voices.items()]+[("VieNeu • Số bước",s.nano_mode)]:
+            if w is s.nano_mode and s.backend.currentText()!="VieNeu-TTS":
+                continue
+            c = combo([w.itemText(i) for i in range(w.count())])
+            c.setCurrentIndex(w.currentIndex())
+            c.setEnabled(w.isEnabled())
+            form.addRow(title,c)
+            self.controls.append((w.setCurrentIndex,c.currentIndex))
+        self.numbers = {}
+        for key,title in (("rate","Tốc độ"),("low","Tối thiểu"),("high","Tối đa"),("pitch","Cao độ"),("reach","Mượn mỗi bên (giây)")):
+            w = getattr(s,key)
+            c = self.numbers[key] = number(w.minimum(),w.maximum(),w.value(),w.singleStep())
+            c.setEnabled(w.isEnabled())
+            form.addRow(title,c)
+            self.controls.append((w.setValue,c.value))
+        self.overlap = QCheckBox(s.overlap.text())
+        self.overlap.setChecked(s.overlap.isChecked())
+        box.addWidget(self.overlap)
+        self.note = label("")
+        box.addWidget(self.note)
+        row(box,btn("Hủy",self.reject),btn("Áp dụng và tạo MP4",self.apply,True))
+
+    def apply(self):
+        n = self.numbers
+        if not n["low"].value()<=n["rate"].value()<=n["high"].value()<=1.35:
+            self.note.setText("Chọn tốc độ trong giới hạn tối thiểu và tối đa 1,35×.")
+            return
+        for setter,getter in self.controls:
+            setter(getter())
+        self.studio.overlap.setChecked(self.overlap.isChecked())
+        self.accept()

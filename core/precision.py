@@ -109,6 +109,7 @@ def verify(rows, video, roi, engine, threshold, job):
             if a <= start + k / 10 < b:
                 schedule[k] = i
     votes = {}
+    complete = {}
     with stream(video, roi, 10, start, job, stop=stop) as frames:
         for k, img in enumerate(frames):
             job.check()
@@ -118,6 +119,8 @@ def verify(rows, video, roi, engine, threshold, job):
             engine.last = engine.detail.previous = engine.detail.cached = None
             t, c, _ = engine.read(img, (0, 0, 1, 1), threshold)
             votes.setdefault(i, []).append((t, c))
+            if t and not getattr(engine,"incomplete",False):
+                complete.setdefault(i,[]).append((t,c))
             job.report(
                 0.65 + 0.34 * k / max(1, 10 * (stop - start)),
                 f"Đối chiếu khung hình • {len(votes)}/{len(indices)} câu",
@@ -125,7 +128,15 @@ def verify(rows, video, roi, engine, threshold, job):
     for i, alts in votes.items():
         row = out[i]
         base = (row["text"], row["confidence"])
-        t, c = choose([base] + alts, True)
+        from .multiline34 import fragment
+        confirmed = complete.get(i,[])
+        longer = [(s,p) for s,p in confirmed if p>=.55 and fragment(base[0],s)
+                  and sum(words(s)==words(a) for a,_ in confirmed)>=2]
+        t, c = choose(longer or [base] + alts, True)
+        if fragment(t,base[0]):
+            continue
+        if row.get("incomplete") and not longer:
+            continue
         if not t or (
             re.findall(r"\d+", base[0]) != re.findall(r"\d+", t) and base[1] >= 0.7
         ):
@@ -141,6 +152,7 @@ def verify(rows, video, roi, engine, threshold, job):
             and not uncertain(base[0], 1)
         ):
             continue
+        row.pop("incomplete",None)
         row.update(text=t, original=t, confidence=c)
     return out
 
@@ -149,7 +161,8 @@ EN_DEEP = "Anh • Đa khung"
 def english_vote(base, readings):
     def key(t):
         return tuple(re.findall(r"[a-z0-9']+",t.casefold()))
-    groups=Counter(key(t) for t,c in readings if c>=.4 and key(t))
+    from .multiline34 import fragment
+    groups=Counter(key(t) for t,c in readings if c>=.4 and key(t) and not fragment(t,base[0]))
     if not groups:return base
     winner,n=groups.most_common(1)[0]
     if n<2 or list(groups.values()).count(n)>1:return base

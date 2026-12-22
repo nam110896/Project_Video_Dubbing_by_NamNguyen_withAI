@@ -19,6 +19,7 @@ TITLES = dict(
     lab="Translation Lab",
     gpt="GPT duyệt",
     check="Đối chiếu",
+    clean302="Thanh lọc V2",
     mix="Nghe bản trộn",
     timing="Căn thời gian",
     export="Xuất",
@@ -322,6 +323,7 @@ def resume(m, chosen=None):
         "translate",
         "review",
         "check",
+        "clean302",
         "gpt",
     ):
         folder = m.output.path.text()
@@ -367,6 +369,9 @@ def resume(m, chosen=None):
             m.editor.translate(a["language"])
         elif mode == "check":
             m.editor.review()
+        elif mode == "clean302":
+            from .cleaning302_ui import execute_preview
+            execute_preview(m.editor, **a)
         elif mode == "gpt":
             m.editor.gpt()
         elif mode == "lab":

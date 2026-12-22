@@ -198,7 +198,8 @@ def validate(root, j):
     project = decode(home / "project.json", read(home / "project.json"))
     if project["video"]["key"] != manifest["key"]:
         raise ValueError("Video và dữ liệu dự án không khớp.")
-    if not isinstance(read(home / "transcript.json").get("rows"), list):
+    from .transcript33 import load_rows
+    if not isinstance(load_rows(home,project), list):
         raise ValueError("Thiếu bảng phụ đề.")
     for p in home.glob("*pending*.json"):
         if not PENDING.fullmatch(p.name):
@@ -327,7 +328,8 @@ def create(dest, v, home, voices, output, oldroot, j):
             # Only collect voices used by the active transcript or recorded jobs.
             from tts.tts_cache import plan
 
-            rows = read(state / "transcript.json")["rows"]
+            from .transcript33 import load_rows
+            rows = load_rows(state, project)
             try:
                 tasks, _ = plan(rows, project["settings"]["tts"], voices, job=j)
                 needed.update(t[0].name for t in tasks)

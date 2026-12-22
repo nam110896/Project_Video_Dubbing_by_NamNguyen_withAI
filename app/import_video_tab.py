@@ -481,9 +481,7 @@ class Import(Page):
             raise ValueError("Kéo quanh watermark hoặc bấm Hủy khoanh trước khi đọc.")
         view = self.m.player.view
         if not view.confirmed or tuple(view.roi) == (0, 0, 1, 1):
-            raise ValueError(
-                "Hãy kéo khung xanh quanh phụ đề hoặc chọn một vùng có sẵn. Không quét toàn hình."
-            )
+            self.set_roi((0, 0.75, 1, 1), True)
         return tuple(view.roi)
 
     def set_roi(self, coords, confirmed=True):

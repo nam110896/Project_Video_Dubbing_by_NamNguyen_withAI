@@ -28,6 +28,9 @@ def strip_symbols(text, symbols=SYMBOLS):
 
 
 def close_match(a, b):
+    from .multiline34 import fragment
+    if fragment(a["text"],b["text"]) or fragment(b["text"],a["text"]):
+        return False
     if a["speaker"] != b["speaker"] or not (
         a["start"] <= b["start"] <= a["end"] + 0.35
     ):
@@ -197,6 +200,9 @@ def stray_digit(damaged, clean_text):
 
 
 def same_dialogue(a, b):
+    from .multiline34 import fragment
+    if fragment(a,b) or fragment(b,a):
+        return False
     x, y = words(a), words(b)
     if x == y and re.findall(r"\d+(?:[.,]\d+)?", a) == re.findall(
         r"\d+(?:[.,]\d+)?", b

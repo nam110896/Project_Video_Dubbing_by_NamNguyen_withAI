@@ -1,7 +1,7 @@
 # Video Dubber Pro — Vietnamese Subtitle AI Dubber
 
 **Project owner:** Nam Nguyen  
-**Version (source):** 2.2.32<br>
+**Version (source):** 3.0.2<br>
 **Platform:** Windows 10/11, 64-bit  
 **Interface:** Vietnamese and English
 
@@ -10,11 +10,21 @@ synthesizing Vietnamese narration, synchronizing speech, and exporting dubbed MP
 
 ## 1. Features
 
+- [3.0.2](README_3.0.2.md) introduces a versioned offline cleaning dictionary, review candidates and learning from approved transcripts.
+
+- [3.0.1](README_3.0.1.md) adds five explicit queue workflows, including export with a selected narration MP3.
+
+- [3.0.0](README_3.0.0.md) introduces a persistent video and audiobook FIFO queue with isolated background processing, batch imports and per-project settings.
+- [2.2.35](README_2.2.35.md) adds multiline foreign OCR, sorting, batch replacement and saved regions.
+- [2.2.34](README_2.2.34.md) improves Vietnamese recognition of one to three subtitle lines.
+
+- 2.2.33 adds multi-frame Vietnamese OCR by default, automatic cleanup, editable review windows, TXT project transcripts and advanced voice controls for MP4. See [the 2.2.33 guide](README_2.2.33.md).
+
 - Version 2.2.32 supports confirmed quick export of a pre-timed MP3 when the transcript differs. See [README_2.2.32.md](README_2.2.32.md).
 
 - 2.2.31 adds portable audiobook folders, transcript editing, filter review, automatic recovery and narration checks. Drive delivery has been removed. See [README_2.2.31.md](README_2.2.31.md).
 
-- 2.2.30 adds audiobook filtering, a shared pronunciation dictionary, TXT export with missing pronunciations, English voice checks and pause/resume controls. See the [2.2.30 audiobook guide](README_2.2.30.md).
+- 2.2.30 adds audiobook filtering, a shared pronunciation dictionary, TXT export with missing pronunciations, English voice checks and pause/resume controls. See README_2.2.30.md.
 
 - 2.2.28 adds English multi-frame OCR, bilingual audiobook processing, and light/dark Vietnamese and English UI. See README_2.2.28.md.
 
@@ -38,15 +48,12 @@ synthesizing Vietnamese narration, synchronizing speech, and exporting dubbed MP
 Full Setup includes the application, Windows runtime, FFmpeg and the bundled
 offline OCR and voice models. No previous version, Python or terminal is needed.
 
-**Availability:** The 2.2.32 source is available here. Until a Windows installer
-appears under Release assets, obtain Full Setup from the project owner.
-The small Update EXE requires an existing installation. See the
-[Windows installation guide](docs/INSTALL_WINDOWS.md).
+**Availability:** Check Releases for a matching installer or obtain Full Setup from the project owner. The Update EXE requires an existing installation.
 
 ### Existing installation — optional small update
 
-For an existing 2.2.6–2.2.31 installation, save your project, close the app,
-and run Update 2.2.32 from the project owner (or the release once published).
+For an existing supported 2.2.6–3.0.1 installation with bundled SQLite, save your project, close the app,
+and run Update 3.0.2 from the project owner (or the release once published).
 You may also install Full Setup over an existing installation after closing
 the app. Verify the version after installation.
 
@@ -134,10 +141,10 @@ Additional tests cover OCR, TTS, translation, resume, portable projects,
 and cleanup. Tests using real models need the corresponding files.
 Version 2.2.27 adds a settings-faithful Auto Process and independent audiobook projects. See the release notes for test scope. Native Windows launch and installation still require smoke testing.
 
-Build the small updater with NSIS: `makensis packaging/Update_2.2.32.nsi`.
+Build the small updater with NSIS: `makensis packaging/Update_3.0.2.nsi`.
 Build a standalone Full Setup only when explicitly preparing a release;
 see [Release workflow](docs/RELEASES.md). The older build scripts are retained
-for reference and have not been validated as a clean 2.2.32 build.
+for reference. See [3.0.2 test report](Kiem_thu_3.0.2.md) for verification and limitations.
 
 ## 6. Repository layout
 
@@ -158,9 +165,9 @@ for reference and have not been validated as a clean 2.2.32 build.
 Projects, logs, AI credentials, voice caches and user videos must not be
 committed. Use only content you have permission to process and distribute.
 Local OCR and local voices can operate offline with their installed models.
-Optional online providers and cloud upload send the requested content to their
-respective services. Third-party software and models retain their own
+Optional online AI and TTS providers send the requested content to their
+respective services. The Drive connection feature was removed in 2.2.31. Third-party software and models retain their own
 licenses and notices. This README does not declare a new project-wide
 open-source license.
 
-For changes by version, see [2.2.32](README_2.2.32.md), [2.2.31](README_2.2.31.md), README_2.2.30.md, README_2.2.29.md, README_2.2.28.md, README_2.2.27.md, README_2.2.26.md, README_2.2.25.md and earlier README files.
+For changes by version, see README_3.0.2.md, README_3.0.1.md, README_3.0.0.md, README_2.2.30.md, README_2.2.29.md, README_2.2.28.md, README_2.2.27.md, README_2.2.26.md, README_2.2.25.md and earlier README files.

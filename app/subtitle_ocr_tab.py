@@ -75,7 +75,7 @@ class Ocr(Page):
             "Kéo chuột trên video để khoanh sát chữ, chừa đủ dấu và cả hai dòng."
         )
         row(self.box, btn("Thử đọc", lambda: m.importer.test(self.result)), self.result)
-        self.engine = combo([AUTO, DEEP, "Việt HD", "PaddleOCR", "Tesseract", *FOREIGN])
+        self.engine = combo([DEEP, AUTO, "Việt HD", "PaddleOCR", "Tesseract", *FOREIGN])
         self.language_translator = combo([nmt.NAME, q.NAME])
         self.language_translator.setToolTip("Process Language: NMT nhanh miễn phí offline hoặc Qwen AI cục bộ.")
         self.fps = combo(["2", "5", "10", *SLOW])
@@ -117,7 +117,7 @@ class Ocr(Page):
         self.engine.currentTextChanged.connect(self.language_changed)
         row(
             self.box,
-            btn("Quét phụ đề", lambda: self.go(False), True),
+            btn("Quét phụ đề + Thanh lọc", lambda: self.go(False), True),
             btn("Tiếp tục bản quét", lambda: self.go(True)),
             btn("Lọc bảng đã quét", self.filter_old),
         )
@@ -197,6 +197,8 @@ class Ocr(Page):
         else:
             target="Biên tập"
             detail="Đã tắt tạo giọng và xuất MP4 trong Cài đặt"
+        if hasattr(self.m,"page30") and not foreign:
+            action=self.m.d.tr3("Chạy theo Cài đặt","Run with Settings")
         self.auto_mp4.setText(action+" → "+target)
         self.auto_note.setText(f"{self.rate_label()} • {detail}")
         self.auto_mp4.setToolTip(detail)
@@ -241,12 +243,12 @@ class Ocr(Page):
             )
         self.tracks.setVisible(bool(tracks))
         self.take.setVisible(bool(tracks))
-        self.engine.setCurrentText(AUTO)
+        self.engine.setCurrentText(DEEP)
         self.fps.setCurrentText("2")
         self.m.importer.result.setText(
             f"Có {len(tracks)} phụ đề văn bản. Vào Đọc chữ → Lấy phụ đề có sẵn để bỏ qua OCR."
             if tracks
-            else "Bấm Phân tích vùng để chọn vùng và tốc độ quét."
+            else "Mặc định quét 25% dưới khung hình. Kéo chọn để đổi vùng."
         )
         if tracks:
             self.result.setText(
@@ -331,7 +333,7 @@ class Ocr(Page):
     def describe(self):
         x, y, r, b = self.m.player.view.roi
         self.zone.setText(
-            "Hãy kéo chọn vùng chữ hoặc chọn vùng có sẵn."
+            "Mặc định • 25% dưới khung hình • Có thể kéo để đổi vùng."
             if not self.m.player.view.confirmed
             else f"Vùng đang chọn • rộng {r - x:.0%} × cao {b - y:.0%} • quét {(r - x) * (b - y):.1%} diện tích hình"
         )
@@ -349,7 +351,7 @@ class Ocr(Page):
                     for k in FOREIGN
                 },
                 "Việt tự động": "Tự thử độ tương phản và màu chữ. Chỉ đọc trong vùng xanh.",
-                DEEP: "Miễn phí, chạy trên máy. Đọc lại câu khó ở tối đa 3 khung hình, chậm hơn.",
+                DEEP: "Tự tách 1–3 dòng từ trên xuống. Đối chiếu câu khó ở tối đa 3 khung hình.",
                 "Việt HD": "Ưu tiên chữ sáng có viền tối. Kéo chọn đủ cả hai dòng và dấu.",
                 "PaddleOCR": "Tìm từng dòng trong vùng chọn. Thu hẹp vùng nếu video có logo.",
                 "Tesseract": "Đọc cả vùng. Kéo chọn sát phần chữ trên nền đơn giản.",
@@ -407,6 +409,8 @@ class Ocr(Page):
         def done(pair):
             result, raw = pair
             m.show_rows(result)
+            if not m.workspace.flush(True):
+                raise ValueError(m.status.text())
             if raw != result:
                 m.editor.snapshot = raw
                 m.editor.undo_button.setEnabled(True)
@@ -418,13 +422,18 @@ class Ocr(Page):
                 m.editor.receipt.setText(
                     f"Đã đọc {len(result)} dòng • {opts[2]} • Xuất SRT để giữ nguyên ngoại ngữ hoặc chọn Dịch sang Việt."
                 )
-            elif self.auto_review.currentIndex() == 1:
+            elif not getattr(m,"background30",False) and self.auto_review.currentIndex() == 1:
                 QTimer.singleShot(0, m.editor.local_ai)
-            elif self.auto_review.currentIndex() == 2:
+            elif not getattr(m,"background30",False) and self.auto_review.currentIndex() == 2:
                 QTimer.singleShot(0, m.editor.gpt)
 
-        m.run(
-            lambda j: scan(
+        from core import cleaning302
+        cleaning=cleaning302.policy(m)
+        home=m.workspace.home
+
+        def run_scan(j):
+            from core.finishing import filter_dialogue
+            result, raw = scan(
                 *opts,
                 j,
                 resume,
@@ -432,6 +441,18 @@ class Ocr(Page):
                 keep_raw=True,
                 filter_noise=enabled,
                 span=span,
-            ),
-            done,stage="ocr",
-        )
+                safe_clean=cleaning is not None,
+            )
+            j.check()
+            if cleaning is not None:
+                cfg=cleaning if opts[2] not in FOREIGN else dict(cleaning,mode="safe",pack=dict(cleaning["pack"],rules=[],custom=[]))
+                decisions=cleaning302.analyze(result,cfg,merge=merge,noise=enabled,job=j,continuous_ocr=True)
+                cleaning302.report(home,"ocr",decisions,cleaning)
+                result=cleaning302.result(decisions)
+            elif opts[2] not in FOREIGN:
+                filtered = [b for _,b in filter_dialogue(result,merge=merge) if b]
+                result = sorted(filtered,key=lambda r:r["start"]) or result
+            j.check()
+            return result, raw
+
+        m.run(run_scan,done,stage="ocr",args={"cleaning302":cleaning} if cleaning is not None else {})

@@ -34,7 +34,7 @@ def test_reopen21(clip):
     w.tabs.setCurrentIndex(6)
     QTest.qWait(950)
     home = w.workspace.home
-    assert "Chào bạn." in (home / "transcript.json").read_text("utf8")
+    assert "Chào bạn." in (home / "Thử video_transcript.txt").read_text("utf8")
     assert "secret-not-saved-21" not in (home / "project.json").read_text("utf8")
     w.close()
     w = Window()
@@ -89,7 +89,7 @@ def test_interrupted21(clip, tmp_path):
     w.load(clip["path"])
     wait(app, w)
     w.editor.fill([dict(cue(1, 2, "Lưu khi dừng."), id=99)])
-    dest = w.workspace.home / "transcript.json"
+    dest = w.workspace.home / "Thử video_transcript.txt"
     w.run(
         lambda j: j.run(["-re", "-i", clip["path"], "-f", "null", "-"]), lambda _: None
     )
@@ -97,7 +97,7 @@ def test_interrupted21(clip, tmp_path):
     w.close()
     wait(app, w)
     assert not w.isVisible()
-    assert json.loads(dest.read_text("utf8"))["rows"][0]["id"] == 99
+    assert dest.read_text("utf8").startswith("99\n")
 
 
 def test_profile21(tmp_path):

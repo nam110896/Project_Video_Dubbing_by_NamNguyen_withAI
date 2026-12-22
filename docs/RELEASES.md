@@ -31,8 +31,9 @@ The script verifies the previous installer, overlays current source, checks the
 model hashes, compiles an installer and extracts it for payload verification.
 The resulting EXE and checksum appear in `dist/`. Use `--check-only` to
 validate the base without building anything. For runtime/model changes a new
-verified runtime base is required. Use the versioned NSIS template matching the source version.
-The 2.2.30 template supports the verified 2.2.25 base.
+verified runtime base is required. The 2.2.27 NSIS template supports this script;
+old templates do not. The new assembly path has a verified base preflight,
+but its full build is deferred until the next explicit release request.
 
 Publish `VietnameseSubtitleAIDubberPro_Full_Setup_<version>.exe` in Releases,
 alongside its checksum; optionally attach the matching Update EXE. Smoke-test

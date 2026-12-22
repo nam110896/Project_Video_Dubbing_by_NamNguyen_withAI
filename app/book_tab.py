@@ -220,7 +220,7 @@ class Book(Page):
             self.copy_settings()
             self.load_list()
             old = self.prefs.value("last", "")
-            if old and (Path(old)/book.PROJECT).is_file():
+            if not getattr(self.m,"queue_managed",False) and old and (Path(old)/book.PROJECT).is_file():
                 self.open_project(Path(old))
         except (OSError,ValueError,KeyError,TypeError) as e:
             self.result_note.setText("Chưa mở sách gần nhất • " + str(e))
@@ -392,7 +392,7 @@ class Book(Page):
             p=book.create(self.root,self.name.text())
             self.lock=self.lock_project(p)
             self.home=p
-            self.prefs.setValue("last",str(p))
+            if not getattr(self.m,"background30",False):self.prefs.setValue("last",str(p))
             self.location.setText(str(p))
             self.load_list()
         return self.home
@@ -464,6 +464,10 @@ class Book(Page):
         new_lock=self.lock_project(p)
         try:
             state=book.load(p)
+            if getattr(self.m,"queue_managed",False):
+                import shutil
+                backup=p/"book.before-3.0.0.json"
+                if not backup.exists() and not backup.is_symlink():shutil.copy2(p/book.PROJECT,backup)
         except BaseException:
             new_lock.unlock()
             raise
@@ -484,7 +488,7 @@ class Book(Page):
             self.split_key=state.get("split_key","")
             self.restore_options(state["settings"])
             self.location.setText(str(p))
-            self.prefs.setValue("last",str(p))
+            if not getattr(self.m,"background30",False):self.prefs.setValue("last",str(p))
         finally:
             self.loading=old
             self.dirty=False

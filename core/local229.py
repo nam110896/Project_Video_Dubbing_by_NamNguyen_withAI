@@ -170,6 +170,8 @@ def inventory(roots=(), session=None):
                 d=json.loads(p.read_text("utf8"))
                 result.pop(p,None)
                 for file in d.get("files",[]):result.pop(DATA/"voices"/Path(file).name,None)
+                for txt in p.parent.glob("*_transcript.txt"):
+                    result.pop(txt,None)
                 for name in ("project.json","transcript.json","source.txt","source_name.json","lab.sqlite","lab.sqlite-wal","lab.sqlite-shm"):
                     result.pop(p.parent/name,None)
                 for file in [d.get("track"),d.get("args",{}).get("file")]:

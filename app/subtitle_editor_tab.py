@@ -90,12 +90,14 @@ class Editor(Page):
         )
         self.extend = QCheckBox("Chừa thêm thời gian cho âm cuối nhỏ dần")
         self.extend.setChecked(True)
-        row(self.box, btn("Thanh lọc", self.cleanup), self.extend)
+        self.clean_button = btn("Thanh lọc", self.cleanup)
+        self.clean_button.setStyleSheet("QPushButton{background:#148044;color:white;font-weight:bold} QPushButton:hover{background:#169552}")
+        row(self.box, self.clean_button, btn("Rà Soát OCR",self.yellow_review),self.extend)
         self.find = QLineEdit()
         self.find.setPlaceholderText("Tìm trong phụ đề")
         self.repl = QLineEdit()
         self.repl.setPlaceholderText("Thay bằng")
-        row(self.box, self.find, self.repl, btn("Thay tất cả", self.replace))
+        row(self.box, self.find, self.repl, btn("Xem trước thay thế", self.replace))
         self.find.textChanged.connect(self.search)
         t = self.table = SubtitleTable(0, 7)
         t.setSelectionMode(QAbstractItemView.ExtendedSelection)
@@ -122,6 +124,8 @@ class Editor(Page):
         for k, w in enumerate([38, 112, 112, 170, 54, 55, 97]):
             t.setColumnWidth(k, w)
         t.setMinimumHeight(230)
+        from .editor35 import install
+        install(self)
         t.itemChanged.connect(self.changed)
         t.itemSelectionChanged.connect(self.selection_changed)
         self.box.addWidget(t, 1)
@@ -151,12 +155,29 @@ class Editor(Page):
             btn("Lưu dự án", m.save),
             btn("Tạo giọng AI", lambda: m.generate(False), True),
             btn("Tạo thẳng MP4", lambda: m.generate(False, direct_mp4=True), True),
+            btn("MP4 • Giọng AI nâng cao",self.advanced_mp4),
         )
         self.box.addWidget(
             label(
                 "Dòng màu vàng cần duyệt. Nhấp đúp để sửa. Chọn vai A, B hoặc C. Di chuột lên lời thoại để xem chữ OCR ban đầu."
             )
         )
+
+    def advanced_mp4(self):
+        from .review33 import Advanced
+        self.m.require()
+        d = Advanced(self)
+        accepted = d.exec()
+        d.deleteLater()
+        if accepted:
+            self.m.generate(False,direct_mp4=True)
+
+    def yellow_review(self):
+        from .review33 import Details
+        self.m.require()
+        d = Details(self,self.rows())
+        d.exec()
+        d.deleteLater()
 
     def edit_rules(self):
         from .filter_dialog import edit
@@ -236,44 +257,8 @@ class Editor(Page):
         open_translation(self, language)
 
     def cleanup(self):
-        from core.finishing import filter_dialogue, SYMBOLS
-        from PySide6.QtWidgets import QDialog
-
-        rows = self.rows()
-        validate(rows, self.m.require()["duration"])
-        d = QDialog(self)
-        d.setWindowTitle("Thanh lọc")
-        box = QVBoxLayout(d)
-        merge = QCheckBox("Gộp câu trùng cùng vai trong 5 giây • giống từ 70%")
-        merge.setChecked(True)
-        box.addWidget(merge)
-        box.addWidget(
-            label(
-                "Giữ lời rõ nhất và bắt đầu đọc từ lần xuất hiện đầu tiên. Sửa lỗi OCR tiếng Việt, loại chuỗi rác và dòng ghép lặp. Giữ các câu ngắn thông dụng. Bỏ chọn để giữ bản gốc."
-            )
-        )
-        box.addWidget(
-            label(
-                "Các dấu muốn bỏ • Xóa trống để giữ nguyên. Giữ dấu chấm giữa hai chữ số."
-            )
-        )
-        symbols = QLineEdit(SYMBOLS)
-        box.addWidget(symbols)
-        box.addWidget(label("Sau khi áp dụng, mở lại Thanh lọc và chọn Rà soát để xem câu gần giống, từ bất thường hoặc tiêu đề. Các mục này không tự áp dụng."))
-        row(box,btn("Hủy",d.reject),btn("Rà soát nghi vấn",lambda:d.done(2)),btn("Xem trước thanh lọc",d.accept,True))
-        choice=d.exec()
-        if choice==2:
-            from core.smart_cleanup import review
-            self.suggest(rows,review(rows),"Rà soát nghi vấn")
-        elif choice==1:
-            self.suggest(
-                rows,
-                filter_dialogue(
-                    rows, symbols.text().replace(" ", ""), merge.isChecked()
-                ),
-                "Thanh lọc",
-            )
-        d.deleteLater()
+        from .cleaning302_ui import preview
+        preview(self)
 
     def edit_names(self):
         from core.context_review import parse_names
@@ -344,6 +329,12 @@ class Editor(Page):
 
     def suggest(self, rows, groups, source, selected=None):
         from .review_dialog import Review
+        if source == "Thanh lọc":
+            from .review33 import Details
+            dialog = Details(self,rows,groups)
+            dialog.exec()
+            dialog.deleteLater()
+            return
 
         dialog = Review(
             self,
@@ -375,10 +366,13 @@ class Editor(Page):
             self.m.info("Không có đề xuất mới hoặc dòng trùng cần gộp.")
         else:
             applied = sum(dialog.checked(i) for i in dialog.changed)
-            if source == "Thanh lọc":
-                # An unchecked group can contain rows on either side of a different speaker.
-                final = sorted(final, key=lambda r:r["start"])
             self.fill(final)
+            if reviewed or source.startswith("VietCheck TXT"):
+                try:
+                    from core.cleaning302 import learned
+                    learned(rows,final,str(self.m.workspace.home.name))
+                except Exception as exc:
+                    self.m.status.setText("Đã sửa bảng • Không ghi được dữ liệu học: "+str(exc))
             self.snapshot = rows
             self.undo_button.setEnabled(True)
             message = f"{source} • Áp dụng {applied} đề xuất • {len(rows)} → {len(final)} dòng • Tự lọc {before - len(final)}"
@@ -475,6 +469,9 @@ class Editor(Page):
         t.blockSignals(False)
         self.search()
         self.color()
+        if self.order35:
+            from .editor35 import sort_view
+            sort_view(self,self.order35[0],True)
 
     def rows(self):
         t = self.table
@@ -528,22 +525,19 @@ class Editor(Page):
         t.blockSignals(False)
 
     def search(self, *args):
+        from .editor35 import visible
         self.table.clearSelection()
         self.selection_changed()
         for i in range(self.table.rowCount()):
             self.table.setRowHidden(
                 i,
                 self.find.text().casefold()
-                not in self.table.item(i, 3).text().casefold(),
+                not in self.table.item(i, 3).text().casefold() or not visible(self,i),
             )
 
     def replace(self):
-        key = self.find.text()
-        if key:
-            for i in range(self.table.rowCount()):
-                item = self.table.item(i, 3)
-                item.setText(item.text().replace(key, self.repl.text()))
-            self.find.clear()
+        from .editor35 import open_replace
+        open_replace(self)
 
     def jump(self, play=False):
         i = self.table.currentRow()
@@ -576,6 +570,8 @@ class Editor(Page):
         ids = self.selected() or [i]
         if mode == "merge":
             if len(ids) == 1:
+                if self.order35 or self.find.text() or self.limit35.currentIndex():
+                    raise ValueError("Khi sắp xếp hoặc lọc, hãy chọn rõ các dòng liên tiếp cần gộp.")
                 ids.append(i + 1)
             if ids != list(range(ids[0], ids[-1] + 1)) or ids[-1] >= len(rows):
                 raise ValueError("Chọn các dòng liên tiếp.")
@@ -679,6 +675,11 @@ class Editor(Page):
             if old:
                 self.snapshot = old
                 self.undo_button.setEnabled(True)
+                try:
+                    from core.cleaning302 import learned
+                    learned(old,rows,str(self.m.workspace.home.name))
+                except Exception as exc:
+                    self.receipt.setText("Không ghi được dữ liệu học • "+str(exc))
             return
         if p:
             rows = read_srt(p)
