@@ -74,7 +74,7 @@ class Window(QMainWindow):
         self.download_ai = btn("Tải AI", lambda: open_setup(self, True))
         self.install_ai = btn("Cài AI", lambda: open_setup(self, False))
         self.generated_files = {}
-        self.setWindowTitle(TITLE + "  •  3.1.8")
+        self.setWindowTitle(TITLE + "  •  3.1.9")
         self.resize(1330, 805)
         self.setAcceptDrops(True)
         self.local_lock=None

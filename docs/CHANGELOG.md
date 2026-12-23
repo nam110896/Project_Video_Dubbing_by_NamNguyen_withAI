@@ -65,3 +65,4 @@ Chưa phát hành · Bộ đệm căn tốc độ thoại theo nội dung âm th
 
 - Script cập nhật chép thêm `core/pool.py` và `core/health.py`; có test chặn việc bỏ sót module mới.
 - Thêm `docs/BACKLOG.md`.
+- 3.1.9: tăng số phiên bản và thêm bản cập nhật từ 3.1.8 (`packaging/build_update_319.py`); thay cho việc sửa script 3.1.8.
