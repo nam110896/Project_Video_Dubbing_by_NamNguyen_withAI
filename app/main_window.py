@@ -74,7 +74,7 @@ class Window(QMainWindow):
         self.download_ai = btn("Tải AI", lambda: open_setup(self, True))
         self.install_ai = btn("Cài AI", lambda: open_setup(self, False))
         self.generated_files = {}
-        self.setWindowTitle(TITLE + "  •  3.1.6")
+        self.setWindowTitle(TITLE + "  •  3.1.7")
         self.resize(1330, 805)
         self.setAcceptDrops(True)
         self.local_lock=None
@@ -1196,7 +1196,6 @@ class Window(QMainWindow):
         self.ocr.result.setText("")
         self.ocr.crop.setText("Hình vùng chữ sẽ hiện ở đây khi quét")
         self.editor.find.clear()
-        self.editor.repl.clear()
         self.editor.names = ""
         self.editor.multi.setChecked(False)
         self.editor.fill([])

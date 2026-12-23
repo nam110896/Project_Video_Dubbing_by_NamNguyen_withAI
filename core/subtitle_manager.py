@@ -72,11 +72,11 @@ def save(path, rows, **meta):
     )
 
 
-def srt(path, rows):
+def srt(path, rows, *, sequential=False):
     atomic(
         path,
         "".join(
-            f"{r.get('id', i)}\n{stamp(r['start'])} --> {stamp(r['end'])}\n{r['text']}\n\n"
+            f"{i if sequential else r.get('id', i)}\n{stamp(r['start'])} --> {stamp(r['end'])}\n{r['text']}\n\n"
             for i, r in enumerate(rows, 1)
         ),
     )

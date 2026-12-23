@@ -10,6 +10,7 @@ class Details(QDialog):
         super().__init__(editor)
         self.editor = editor
         self.original = rows
+        self.positions317 = {id(r): i for i, r in enumerate(rows, 1)}
         self.yellow = groups is None
         self.cleaning=cleaning
         self.cleaning_cfg=cleaning_cfg
@@ -49,7 +50,8 @@ class Details(QDialog):
             t.horizontalHeader().setSectionResizeMode(7,QHeaderView.Stretch)
             self.flagged314={id(d["group"][0]) for d in cleaning if d["flags"]}
             self.review315={id(d["group"][0]) for d in cleaning if d.get("review315")}
-            self.filter302=combo(["Tất cả","Có đề xuất","Cần duyệt","Chỉ dòng gộp","Chỉ dòng xóa","Nhiễu và cụm đa nghĩa"])
+            self.pairs317={id(d["group"][0]) for d in cleaning if any(f.startswith("OCR-70") for f in d["flags"])}
+            self.filter302=combo(["Tất cả","Có đề xuất","Cần duyệt","Chỉ dòng gộp","Chỉ dòng xóa","Nhiễu và cụm đa nghĩa","Cặp giống ≥70% cần duyệt"])
             self.filter302.currentIndexChanged.connect(self.filter_rows)
             row(box,self.filter302,btn("Dùng gợi ý đã chọn",self.use_suggestion),btn("Giữ câu sau ở mốc đầu",lambda:self.change("duplicate")))
         row(box,btn("Gộp đã chọn",lambda:self.change("merge")),
@@ -77,7 +79,7 @@ class Details(QDialog):
             r = group[0]
             action = ("Xóa" if not best else "Gộp" if len(group)>1 else
                       "Đã duyệt" if best["status"]=="approved" else "Sửa") if changed else "Giữ"
-            for k,v in enumerate((action,", ".join(str(x.get("id","")) for x in group),
+            for k,v in enumerate((action,", ".join(str(self.positions317.get(id(x), i+1)) for x in group),
                                   stamp(r["start"]),r["speaker"],f'{r["confidence"]:.0%}',
                                   " / ".join(x["text"] for x in group),best["text"] if best else "")):
                 item = QTableWidgetItem(v)
@@ -118,7 +120,8 @@ class Details(QDialog):
             g,b,v,changed=self.work[i]
             mode=self.filter302.currentIndex()
             show=(True,changed,id(g[0]) in self.flagged314,
-                  changed and b is not None and len(g)>1,changed and b is None,id(g[0]) in self.review315)
+                  changed and b is not None and len(g)>1,changed and b is None,id(g[0]) in self.review315,
+                  id(g[0]) in getattr(self,"pairs317",()))
             self.table.setRowHidden(n,not show[mode])
 
     def collect(self):
@@ -166,6 +169,7 @@ class Details(QDialog):
                         raise ValueError("Chọn hai câu liên tiếp cùng lượt nói trong 5 giây.")
                 merged = cue(start,end,active[-1]["text"] if mode=="duplicate" else " ".join(r["text"] for r in active),
                              min(r["confidence"] for r in active),active[0]["speaker"],True)
+                merged["source_ids"] = [n for r in group for n in r.get("source_ids", [r["id"]])]
                 merged.update(id=active[0]["id"],original=" / ".join(r["original"] for r in group))
                 work[chosen[0]] = (group,merged,True,True)
                 for i in reversed(chosen[1:]):
