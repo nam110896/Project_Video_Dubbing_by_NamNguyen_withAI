@@ -11,6 +11,8 @@
 
 ## 3.1.7 · Biên tập và rà soát câu trùng
 
+Nếu gặp lỗi 0xc000007b khi mở bản cập nhật, dùng gói 3.1.7 NSIS được tạo bằng `packaging/build_update_317.py`.
+
 Sao lưu dự án rồi đóng app 3.1.6 trước khi chạy bản cập nhật nhỏ. Giữ ID gốc trong dự án và TXT dùng cho AI. SRT xuất ra đánh số liên tục. Cột STT theo thứ tự thời gian, nên khi sắp xếp theo OCR hoặc ẩn dòng có thể thấy số không liền nhau. Khôi phục Timeline và bỏ lọc để xem đủ bảng.
 
 Trong Biên tập, mở **Tìm và thay thế…**, nhập từ, chọn phạm vi rồi bấm **Tìm tất cả**. Dùng **Tìm tiếp** để chọn từng vị trí trước khi **Thay một**. **Thay tất cả đã tích** áp dụng cho toàn bộ vị trí trong các dòng đã đánh dấu. Ô thay thế trống sẽ xóa cụm tìm được nếu câu vẫn còn nội dung. Có thể dùng danh sách TXT hoặc hoàn tác.

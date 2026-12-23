@@ -104,7 +104,9 @@ for name,pos,size,data,flag in sections:
  headers+=s.pack('<8s6I2HI',name.encode(),size,pos,align(len(data),512),1024+len(raw) if data else 0,0,0,0,0,flag)
  raw.extend(data.ljust(align(len(data),512),b'\0'))
 code=align(sections[0][2],512)
-opt=s.pack('<HBBIIIIIQIIHHHHHHIIIIHHQQQQII',0x20b,1,0,code,len(raw)-code,sections[3][2],symbols['start'],4096,baseaddr,4096,512,6,0,3,1,7,0,0,prev,1024,0,2,0x8160,1048576,65536,1048576,65536,0,16)
+# PE subsystem compatibility is independent of the application patch number.
+subsystem_version=(6,0)
+opt=s.pack('<HBBIIIIIQIIHHHHHHIIIIHHQQQQII',0x20b,1,0,code,len(raw)-code,sections[3][2],symbols['start'],4096,baseaddr,4096,512,6,0,3,1,*subsystem_version,0,prev,1024,0,2,0x8160,1048576,65536,1048576,65536,0,16)
 dirs=[(0,0)]*16
 dirs[1]=(rva,80);dirs[2]=(rs,len(res));dirs[5]=(rs+4096,12);dirs[12]=(rva+iat[0],iend-iat[0])
 hdr=b'MZ'.ljust(60,b'\0')+s.pack('<I',128)+bytes(64)+b'PE\0\0'+s.pack('<HHIIIHH',0x8664,len(sections),0,0,0,240,0x22)+opt+b''.join(s.pack('<II',*x) for x in dirs)+headers

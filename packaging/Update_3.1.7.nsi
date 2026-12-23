@@ -26,7 +26,7 @@ Function .onInit
   MessageBox MB_OKCANCEL "Hãy lưu dự án và đóng Video Dubber trước khi cập nhật lên 3.1.7." IDOK proceed
   Abort
   missing:
-    MessageBox MB_OK "Hãy cài bản 2.2.6 trước."
+    MessageBox MB_OK "Không tìm thấy đủ tệp ứng dụng trong $INSTDIR. Hãy kiểm tra thư mục cài đặt."
     Abort
   proceed:
 FunctionEnd
@@ -76,7 +76,7 @@ Section
   StrCmp $0 "3.1.5" supported
   StrCmp $0 "3.1.6" supported
   StrCmp $0 "3.1.7" supported
-  MessageBox MB_OK "Cần cài Video Dubber Pro từ 2.2.6 đến 3.1.0 trước."
+  MessageBox MB_OK "Cần cài Video Dubber Pro từ 2.2.6 đến 3.1.7 trước."
   Abort
   supported:
   ClearErrors
@@ -795,7 +795,7 @@ Section
   IfErrors failed
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\VietnameseSubtitleAIDubberPro" "DisplayVersion" "3.1.7"
   IfErrors failed
-  MessageBox MB_OK "Đã cập nhật 3.1.7. Queue • Transcript → MP3 → MP4."
+  MessageBox MB_OK "Đã cập nhật Video Dubber Pro lên 3.1.7."
   Goto done
   failed:
     MessageBox MB_OK "Chưa thể cập nhật đầy đủ. Đóng ứng dụng rồi chạy lại. Bản sao mã cũ ở backup_before_3.1.7."

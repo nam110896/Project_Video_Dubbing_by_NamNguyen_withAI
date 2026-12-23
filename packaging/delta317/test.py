@@ -5,6 +5,13 @@ src=Path(__file__).resolve().parent
 root=src.parents[1]
 z=ZipFile(sys.argv[1])
 exe=Path(sys.argv[2]).resolve()
+# The simulated loader does not validate OS and subsystem versions.
+import struct
+image=exe.read_bytes()
+pe=struct.unpack_from("<I",image,60)[0]
+assert image[pe:pe+4]==b"PE\0\0"
+assert struct.unpack_from("<H",image,pe+4)[0]==0x8664
+assert struct.unpack_from("<HH",image,pe+24+48)==(6,0), "Unexpected PE subsystem version"
 files={}
 for folder in ('app','tts','core'):
  for p in (root/folder).glob('*.py'):
