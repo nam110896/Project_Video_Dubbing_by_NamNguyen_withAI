@@ -288,7 +288,7 @@ class Workspace(Page):
             self.refresh_known(self.portable or self.home)
             self.note.setText(str(self.portable or self.home))
             if not self.portable:
-                self.m.setWindowTitle(TITLE + "  •  3.1.7  •  " + self.home.name)
+                self.m.setWindowTitle(TITLE + "  •  3.1.8  •  " + self.home.name)
             if hasattr(self.m, "project_location"):
                 self.m.project_location.setText(str(self.portable or self.home))
             p = self.home / "project.json"

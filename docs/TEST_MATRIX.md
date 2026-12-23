@@ -54,3 +54,5 @@ Chạy scripts/check_preservation.py --base BASE_SHA để đối chiếu ID và
 
 
 3.1.7 · Chạy scripts/check_features.py. Với PySide6 6.8.3 dùng QT_QPA_PLATFORM=offscreen và python -m pytest --noconftest tests/test_editor317.py. Thử xuất SRT có ID thưa, hoàn tác gộp, thay theo vị trí, nút di chuyển và duyệt gợi ý. TEST NOT RUN · Windows thật, đối chiếu âm thanh gốc.
+
+3.1.8 · FEAT-007/008 · tests/test_import318.py chạy trong check_features. Chạy thêm QT_QPA_PLATFORM=offscreen python -m pytest --noconftest tests/test_import_ui318.py với LOCALAPPDATA tạm để kiểm tra hủy, nhập, xuất và VietCheck.

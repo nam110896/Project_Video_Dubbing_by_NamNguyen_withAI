@@ -1,13 +1,24 @@
 # Video Dubber Pro — Vietnamese Subtitle AI Dubber
 
 **Tác giả:** Nam Nguyen  
-**Phiên bản mã nguồn:** 3.1.7 · Windows 10/11 64-bit · Tiếng Việt / English
+**Phiên bản mã nguồn:** 3.1.8 · Windows 10/11 64-bit · Tiếng Việt / English
 
 Ứng dụng desktop đọc phụ đề trực tiếp từ video, chỉnh sửa và dịch lời thoại, tạo giọng lồng tiếng bằng AI cục bộ, ghép MP4 và đọc sách. Dùng các chế độ offline khi đã cài đủ model. Không yêu cầu tài khoản Drive.
 
 ## Nâng cấp và bảo toàn tính năng
 
 [Prompt dùng lại](docs/UPDATE_PROMPT.md) · [Quy trình cập nhật](docs/UPDATE_PLAN.md) · [Các tính năng cần giữ](docs/FEATURE_INVENTORY.md) · [Kiểm thử](docs/TEST_MATRIX.md)
+
+## 3.1.8 · Nhập Transcript
+
+Trong Biên tập, chọn **Nhập Transcript** hoặc **Dán transcript**, rồi chọn đúng loại.
+
+- SRT, TXT VietDub theo khối, WebVTT và YouTube tạo bảng mới. Kiểm tra tên video, tệp, vai và thời gian trước khi áp dụng.
+- TXT Timeline dùng một mốc mỗi dòng. Khi đã có bảng, chỉ sửa đúng mốc khớp. Khi bảng trống, tạo bảng từ mốc trong tệp.
+- TXT từng câu cần số dòng bằng số hàng hiện có. VietCheck dùng kết quả AI theo ID và có bước duyệt riêng.
+- Với tệp AI trả về dạng .srt có nhãn [Vai A], chọn SRT. Nhãn được tách khỏi nội dung đọc.
+
+Dựng gói cập nhật bằng `python packaging/build_update_318.py` với NSIS. Sao lưu dự án và đóng app trước khi chạy.
 
 ## 3.1.7 · Biên tập và rà soát câu trùng
 

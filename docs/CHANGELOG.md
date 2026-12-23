@@ -20,3 +20,5 @@
 
 
 3.1.7 · STT và SRT liên tục, số dòng hiện/tổng, tìm theo vị trí và thay theo phạm vi. Gỡ các nút thừa theo yêu cầu ở Biên tập và Đọc chữ. Chuyển cấu hình tiếng Anh của sách sang Thử giọng. Thêm đối chiếu nhóm OCR và gợi ý có duyệt.
+
+3.1.8 · Biên tập tách bảy cách nhập tệp và dán. SRT đưa [Vai A/B/C] vào cột Vai. Chọn lại loại khi sai, không tự chuyển sang sửa bảng.

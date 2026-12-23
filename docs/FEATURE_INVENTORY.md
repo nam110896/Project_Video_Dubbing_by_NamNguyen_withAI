@@ -44,3 +44,5 @@ FEAT-004 · 3.1.6 · core/subtitle_detector.py gọi bộ lọc trước verify 
 
 
 3.1.7 · FEAT-004, FEAT-006, FEAT-007, FEAT-013, FEAT-023. Mã chính trong core/duplicates317.py, app/editor35.py, app/subtitle_editor_tab.py, app/review33.py, app/studio21.py và app/book_tab.py. Giữ cấu hình chuyên sâu, Thanh lọc, lọc chính xác/tích cực và đọc Anh cho sách. Người dùng yêu cầu bỏ các nút lọc link riêng, nhập không ID, MP4 nâng cao, dò model và Send to Editor ở tab OCR.
+
+3.1.8 · FEAT-007/008 · Biên tập hỗ trợ SRT, TXT chia khối, VTT, YouTube, TXT theo mốc, theo dòng và VietCheck. Giữ xem trước, offset, lịch sử và hoàn tác.

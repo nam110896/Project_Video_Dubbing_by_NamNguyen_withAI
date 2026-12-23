@@ -83,20 +83,27 @@ def srt(path, rows, *, sequential=False):
 
 
 def read_srt(path):
+    return parse_blocks(Path(path).read_text("utf-8-sig"))
+
+
+def parse_blocks(text, *, strict=False):
     rows = []
-    for block in re.split(r"\n\s*\n", Path(path).read_text("utf-8-sig").strip()):
+    for block in re.split(r"\n\s*\n", text.strip()):
         lines = block.splitlines()
         n = len(rows) + 1
         if lines and lines[0].isdigit():
             n = int(lines.pop(0))
         if rows and n <= rows[-1]["id"]:
             n=rows[-1]["id"]+1
-        if len(lines) < 2:
-            raise ValueError("SRT không hợp lệ.")
-        a, b = lines[0].split("-->")
+        if len(lines) < 2 or (strict and any('-->' in line for line in lines[1:])):
+            raise ValueError(f"Đoạn {len(rows)+1} cần mốc và lời thoại. Cách các đoạn bằng dòng trống.")
+        try:
+            a, b = map(seconds, lines[0].split("-->"))
+        except ValueError as exc:
+            raise ValueError(f"Đoạn {len(rows)+1} sai mốc. Ví dụ 00:00:01,000 --> 00:00:03,000") from exc
         rows.append(
             dict(
-                cue(seconds(a), seconds(b), clean(" ".join(lines[1:])), approved=True),
+                cue(a, b, clean(" ".join(lines[1:])), approved=True),
                 id=n,
             )
         )
@@ -120,6 +127,10 @@ def read_txt(path):
         raise ValueError(
             "TXT cần mã UTF-8 và mốc thời gian như 00:00:01,000 --> 00:00:03,500. Mỗi câu cách nhau một dòng trống."
         ) from exc
+    return extract_roles(rows)
+
+
+def extract_roles(rows):
     for i, r in enumerate(rows, 1):
         match = re.match(r"^\[Vai ([ABC])\]\s*", r["text"])
         if match:
