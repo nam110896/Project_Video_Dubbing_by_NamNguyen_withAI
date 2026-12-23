@@ -117,3 +117,8 @@ Mẫu này do kiểm thử tự sinh, lỗi OCR đơn giản hơn phim thật, n
 sentencepiece 0.2.0 và 0.2.1 cho kết quả tách và ghép chữ giống nhau trên một model tự huấn luyện; chưa thử với model NMT thật.
 Toàn bộ tệp test so với nền: không có lỗi mới. Chưa chạy trên Windows.
 Quay lui: chép app, core, tts trong backup_before_3.1.10 đè lên _internal, hoặc revert PR.
+
+## 3.1.11 (23/12/2026) · nền e87051e
+
+Thay đổi theo yêu cầu, không phải sửa lỗi: test_blank_replacement_never_deletes đổi kỳ vọng từ "không thay gì" sang "không xóa khi chưa xác nhận và không làm trống câu". Test mới: test_space_and_empty_replacements, test_one_blank_replacement_keeps_a_line_that_would_be_empty, test_cleaning_preview_sorts_by_what_needs_review.
+Quay lui: chép app, core, tts trong backup_before_3.1.11 đè lên _internal, hoặc revert PR.

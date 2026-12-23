@@ -60,6 +60,8 @@ TEXT.update({
     "Về thứ tự thời gian":"Back to time order", "Nhập từ cần tìm.":"Enter text to find.",
     "Tất cả OCR":"All OCR", "Dưới 50%":"Below 50%", "Dưới 70%":"Below 70%", "Dưới 80%":"Below 80%", "Dưới 90%":"Below 90%", "Tùy chỉnh":"Custom",
     "Không tìm thấy trong phạm vi đã chọn.":"No match in the selected scope.",
+    "Thay bằng (để trống = xóa cụm từ)":"Replace with (empty = delete phrase)",
+    "Câu sẽ trống nên được giữ nguyên. Muốn bỏ cả dòng, dùng Xóa trong bảng.":"The line would be empty, so it was kept. To remove a whole line, use Delete in the table.",
     "Điểm giống / Thời gian / Lý do":"Similarity / Time / Reason", "Tích / bỏ tích":"Check / uncheck",
 })
 EDITOR=[(re.compile(a),b) for a,b in (
@@ -67,6 +69,10 @@ EDITOR=[(re.compile(a),b) for a,b in (
     (r"^Đã sửa, (\d+) dòng đang bị ẩn bởi bộ lọc$",r"Edited, \1 rows hidden by the filter"),
     (r"^Đã lưu thay đổi ở (\d+) dòng\.$",r"Saved changes in \1 rows."),
     (r"^(\d+) vị trí • (\d+) dòng • (\d+) dòng sẽ đổi\. Bỏ tích để giữ nguyên\.$",r"\1 matches • \2 rows • \3 rows will change. Uncheck to keep."),
+    (r"^(\d+) vị trí • (\d+) dòng • (\d+) dòng sẽ đổi\. Bỏ tích để giữ nguyên\. Thay bằng khoảng trắng\.$",r"\1 matches • \2 rows • \3 rows will change. Uncheck to keep. Replacing with a space."),
+    (r"^(\d+) vị trí • (\d+) dòng • (\d+) dòng sẽ đổi\. Bỏ tích để giữ nguyên\. Ô thay để trống: cụm từ sẽ bị xóa\.$",r"\1 matches • \2 rows • \3 rows will change. Uncheck to keep. The replacement is empty, so the phrase will be deleted."),
+    (r"^Ô thay đang trống\. Xóa cụm từ khỏi (\d+) dòng\?$",r"The replacement is empty. Delete the phrase from \1 rows?"),
+    (r"^(\d+) mục hiển thị • (\d+) dòng ban đầu • (\d+) thay đổi • (\d+) cần duyệt \(nhấp tiêu đề Áp dụng để đưa lên đầu\)$",r"\1 shown • \2 original rows • \3 changes • \4 need review (click the Apply header to bring them to the top)"),
     (r"^(\d+) vị trí • (\d+) dòng\. Nhập nội dung thay để bật các nút Thay\.$",r"\1 matches • \2 rows. Enter a replacement to enable the Replace buttons."))]
 def known(s):
     """Editor messages that contain numbers."""

@@ -7,6 +7,7 @@ from .widgets import *
 from core.subtitle_manager import atomic,seconds,stamp
 from config.settings import DATA
 
+EMPTY="(giữ nguyên, câu sẽ trống)"
 LIMITS=["Tất cả OCR","Dưới 50%","Dưới 70%","Dưới 80%","Dưới 90%","Tùy chỉnh"]
 
 def install(e):
@@ -109,22 +110,25 @@ def reordered(e):
     v=e.table.verticalHeader()
     return any(v.visualIndex(i)!=i for i in range(e.table.rowCount()))
 
-def sort_view(e,col,again=False):
-    if col not in (None,0,1,2,4):return
+def sort_view(e,col,again=False,key=None):
+    """Sort by a column. A caller's key returns None for rows that belong last either way."""
+    if key is None and col not in (None,0,1,2,4):return
     t=e.table
     desc=(e.order35==(col,False)) if not again else bool(e.order35 and e.order35[1])
     e.order35=None if col is None else (col,desc)
     h=t.horizontalHeader()
     h.setSortIndicatorShown(col is not None)
     if col is not None:h.setSortIndicator(col,Qt.DescendingOrder if desc else Qt.AscendingOrder)
-    def key(i):
+    def standard(i):
         if col is None:return i
         item=t.item(i,col)
         if col==4:return item.data(Qt.UserRole)
         if col==0:return int(item.text())
         try:return seconds(item.text())
         except ValueError:return float('inf')
-    indices=sorted(range(t.rowCount()),key=key,reverse=desc)
+    keys=[(key or standard)(i) for i in range(t.rowCount())]
+    indices=sorted((i for i,k in enumerate(keys) if k is not None),key=keys.__getitem__,reverse=desc)
+    indices+=[i for i,k in enumerate(keys) if k is None]
     v=t.verticalHeader()
     t.setUpdatesEnabled(False)
     try:
@@ -186,6 +190,14 @@ def without(text,spans):
         text=left+right
     return text
 
+def spaced(text,spans):
+    """Put one space where each span was, without doubling a space already there."""
+    for a,b in reversed(spans):
+        left,right=text[:a],text[b:]
+        joined=left[-1:].strip() and right[:1].strip()
+        text=left+" "+right if joined else without(text,[(a,b)])
+    return text
+
 class Replace(QDialog):
     """Find only locates. Every write goes through a preview that is still current.
 
@@ -223,7 +235,7 @@ class Replace(QDialog):
         self.found.setPlaceholderText(say(e,"Câu chứa kết quả đang chọn"))
         box.addWidget(self.found)
         self.value=QLineEdit()
-        self.value.setPlaceholderText(say(e,"Thay bằng"))
+        self.value.setPlaceholderText(say(e,"Thay bằng (để trống = xóa cụm từ)"))
         self.single=btn("Thay một",self.one)
         self.all_checked=btn("Thay các dòng đã tích",self.apply,True)
         self.everything=btn("Thay tất cả trong phạm vi",self.apply_all)
@@ -340,13 +352,14 @@ class Replace(QDialog):
             old=r["text"]
             spans=[m for m in self.rx.finditer(old)]
             if not spans:continue
-            # A blank replacement never deletes: those matches stay as they are.
-            new=self.rx.sub(self.swap,old)
+            new=self.rewritten(old,spans)
+            kept=new is None
+            if kept:new=old
             self.hits.extend((len(self.results),m.start(),m.end()) for m in spans)
             total+=len(spans)
             changes+=new!=old
             self.results.append((r["id"],new))
-            shown.append((str(self.place[r["id"]]+1),stamp(r["start"]),old,new if new!=old else "—",str(len(spans))))
+            shown.append((str(self.place[r["id"]]+1),stamp(r["start"]),old,EMPTY if kept else new if new!=old else "—",str(len(spans))))
         self.t.setRowCount(len(shown))
         for n,cells in enumerate(shown):
             for col,s in enumerate(cells):
@@ -361,11 +374,23 @@ class Replace(QDialog):
         if not total:
             self.note.setText("Không tìm thấy trong phạm vi đã chọn.")
         elif changes:
-            self.note.setText(f"{total} vị trí • {len(self.results)} dòng • {changes} dòng sẽ đổi. Bỏ tích để giữ nguyên.")
+            effect="" if self.batch.isChecked() or self.value.text().strip() else (
+                " Thay bằng khoảng trắng." if self.value.text() else " Ô thay để trống: cụm từ sẽ bị xóa.")
+            self.note.setText(f"{total} vị trí • {len(self.results)} dòng • {changes} dòng sẽ đổi. Bỏ tích để giữ nguyên."+effect)
         else:
             self.note.setText(f"{total} vị trí • {len(self.results)} dòng. Nhập nội dung thay để bật các nút Thay.")
 
+    def rewritten(self,old,spans):
+        """The line with these matches replaced, or None if no words would remain."""
+        value=self.value.text()
+        if self.batch.isChecked() or value.strip():
+            for m in reversed(spans):old=old[:m.start()]+self.swap(m)+old[m.end():]
+            return old
+        new=(spaced if value else without)(old,[m.span() for m in spans])
+        return new if any(c.isalnum() for c in new) else None
+
     def swap(self,m):
+        """A TXT rule with nothing after "=" leaves the text alone; only Delete phrase applies it."""
         new=self.sub(m)
         return new if new.strip() else m[0]
 
@@ -421,14 +446,17 @@ class Replace(QDialog):
         old=self.rows[self.place[rid]]["text"]
         match=self.rx.match(old,a)
         if not match or match.end()!=b:return
-        replacement=self.swap(match)
-        if replacement==match[0]:return
+        new=self.rewritten(old,[match])
+        if new is None:
+            self.note.setText("Câu sẽ trống nên được giữ nguyên. Muốn bỏ cả dòng, dùng Xóa trong bảng.")
+            return
+        if new==old:return
         unchecked=self.unchecked()
-        if not self.commit({rid:old[:a]+replacement+old[b:]}):return
+        if not self.commit({rid:new}):return
         self.preview()
         self.restore_checks(unchecked)
         # Resume beyond the inserted text, including when the replacement contains the key.
-        here=(self.place[rid],a+len(replacement))
+        here=(self.place[rid],len(new)-len(old)+b)
         for k,(row_,start,_) in enumerate(self.hits):
             if (self.place[self.results[row_][0]],start)>=here:
                 self.show_hit(k)
@@ -440,13 +468,20 @@ class Replace(QDialog):
     def apply(self):
         if not self.results:self.preview();return
         if not self.usable():return
-        self.commit({rid:new for n,(rid,new) in enumerate(self.results) if self.t.item(n,0).checkState()==Qt.Checked})
+        ticked={rid:new for n,(rid,new) in enumerate(self.results) if self.t.item(n,0).checkState()==Qt.Checked}
+        if self.agreed(ticked):self.commit(ticked)
+
+    def agreed(self,changes):
+        """Removing text from many lines at once is confirmed; replacing it is not."""
+        if self.batch.isChecked() or self.value.text():return True
+        n=sum(new!=self.rows[self.place[rid]]["text"] for rid,new in changes.items())
+        return not n or self.e.m.ask(f"Ô thay đang trống. Xóa cụm từ khỏi {n} dòng?")
 
     def apply_all(self):
         if not self.results or not self.usable():return
         skipped=len(self.unchecked())
         if skipped and not self.e.m.ask(f"{skipped} dòng đang bỏ tích. Thay cả những dòng đó?"):return
-        self.commit(dict(self.results))
+        if self.agreed(dict(self.results)):self.commit(dict(self.results))
 
     def delete_phrase(self):
         """The only command that removes text. Whole lines are never removed or emptied."""
@@ -460,7 +495,7 @@ class Replace(QDialog):
             new=without(old,spans)
             if not any(c.isalnum() for c in new):
                 emptied+=1
-                self.t.item(n,3).setText("(giữ nguyên, câu sẽ trống)")
+                self.t.item(n,3).setText(EMPTY)
                 continue
             changes[rid]=new
             self.t.item(n,3).setText(new)

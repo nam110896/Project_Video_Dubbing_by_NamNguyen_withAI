@@ -17,6 +17,7 @@ class Details(QDialog):
         self.proposed={id(d["group"][0]):d.get("proposed") for d in cleaning or []}
         from core.cleaning302 import doubtful
         self.doubt3110={id(d["group"][0]) for d in cleaning or [] if doubtful(d)}
+        self.scores={id(d["group"][0]):d["score3110"] for d in cleaning or [] if "score3110" in d}
         self.reasons={id(d["group"][0]):self.reason(d) for d in cleaning or []}
         self.setWindowTitle("Rà Soát OCR" if self.yellow else "Xem trước thanh lọc")
         self.resize(1070, 620)
@@ -44,9 +45,12 @@ class Details(QDialog):
         for i in (5,6):
             t.horizontalHeader().setSectionResizeMode(i,QHeaderView.Stretch)
         self.order35=None
-        from .editor35 import sort_view
         t.horizontalHeader().setSectionsClickable(True)
-        t.horizontalHeader().sectionClicked.connect(lambda c:sort_view(self,c) if c in (2,4) else None)
+        t.horizontalHeader().sectionClicked.connect(self.sort)
+        for c,tip in ((0,"Nhấp để đưa dòng cần duyệt lên đầu"),(1,"Nhấp để về thứ tự thời gian"),
+                      (2,"Nhấp để về thứ tự thời gian"),(3,"Nhấp để sắp xếp"),(4,"Nhấp để sắp xếp"),
+                      (7,"Nhấp để sắp xếp theo điểm giống")):
+            if c<t.columnCount():t.horizontalHeaderItem(c).setToolTip(tip)
         box.addWidget(t)
         if cleaning is not None:
             t.horizontalHeader().setSectionResizeMode(7,QHeaderView.Stretch)
@@ -70,6 +74,34 @@ class Details(QDialog):
         parts=[f'Giống {int(d["score3110"]*100+1e-9)}%'] if "score3110" in d else []
         if d["best"]:parts.append(stamp(d["best"]["start"])+" → "+stamp(d["best"]["end"]))
         return " | ".join(parts+d["codes"]+d["flags"]+([d["suggestion"]] if d["suggestion"] else []))
+
+    def pending(self,entry):
+        """Still marked for a decision and not yet approved or removed by the person."""
+        group,best,_,_=entry
+        return bool(best) and best["status"]!="approved" and id(group[0]) in self.doubt3110
+
+    def rank(self,n):
+        """Order of the Áp dụng column: undecided first, then the kind of change."""
+        entry=group,best,_,changed=self.work[self.indices[n]]
+        if self.pending(entry):return 0
+        if not changed:return 5
+        return 1 if not best else 2 if len(group)>1 else 4 if best["status"]=="approved" else 3
+
+    def sort(self,col,again=False):
+        from .editor35 import sort_view
+        t=self.table
+        first=lambda n:self.work[self.indices[n]][0][0]
+        key={0:self.rank,
+             1:lambda n:self.positions317.get(id(first(n)),self.indices[n]+1),
+             2:lambda n:first(n)["start"],
+             3:lambda n:first(n)["speaker"],
+             4:lambda n:first(n)["confidence"],
+             7:lambda n:self.scores.get(id(first(n)))}.get(col)
+        if not key:return
+        sort_view(self,col,again,key)
+        # Keep the chosen row in view, so sorting by time shows what is said around it.
+        chosen=self.table.selectionModel().selectedRows()
+        if chosen and not again:t.scrollTo(chosen[0],QAbstractItemView.PositionAtCenter)
 
     def flip(self):
         """Tick or untick every selected proposal at once."""
@@ -99,7 +131,8 @@ class Details(QDialog):
             r = group[0]
             action = ("Xóa" if not best else "Gộp" if len(group)>1 else
                       "Đã duyệt" if best["status"]=="approved" else "Sửa") if changed else "Giữ"
-            if best and best["status"]!="approved" and id(r) in self.doubt3110:
+            pending = self.pending(self.work[i])
+            if pending:
                 action = action+" • cần duyệt" if changed else "Cần duyệt"
             for k,v in enumerate((action,", ".join(str(self.positions317.get(id(x), i+1)) for x in group),
                                   stamp(r["start"]),r["speaker"],f'{r["confidence"]:.0%}',
@@ -109,6 +142,10 @@ class Details(QDialog):
                 item.setToolTip(v)
                 if k!=6 or best is None:
                     item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+                if k==0 and pending:
+                    font=item.font()
+                    font.setBold(True)
+                    item.setFont(font)
                 if k==0 and changed:
                     item.setCheckState(Qt.Checked)
                 t.setItem(n,k,item)
@@ -119,10 +156,10 @@ class Details(QDialog):
         t.setUpdatesEnabled(True)
         if hasattr(self,"filter302"):self.filter_rows()
         if self.order35:
-            from .editor35 import sort_view
-            sort_view(self,self.order35[0],True)
+            self.sort(self.order35[0],True)
         changes = sum(changed for _,_,visible,changed in self.work if visible)
-        self.note.setText(f"{t.rowCount()} mục hiển thị • {len(self.original)} dòng ban đầu • {changes} thay đổi" if t.rowCount() else "Không còn dòng vàng cần duyệt.")
+        waiting = sum(self.pending(e) for e in self.work if e[2])
+        self.note.setText(f"{t.rowCount()} mục hiển thị • {len(self.original)} dòng ban đầu • {changes} thay đổi"+(f" • {waiting} cần duyệt (nhấp tiêu đề Áp dụng để đưa lên đầu)" if waiting else "") if t.rowCount() else "Không còn dòng vàng cần duyệt.")
 
     def use_suggestion(self):
         for n in {x.row() for x in self.table.selectionModel().selectedRows()}:

@@ -1,7 +1,7 @@
 # Video Dubber Pro — Vietnamese Subtitle AI Dubber
 
 **Tác giả:** Nam Nguyen  
-**Phiên bản mã nguồn:** 3.1.10 · Windows 10/11 64-bit · Tiếng Việt / English
+**Phiên bản mã nguồn:** 3.1.11 · Windows 10/11 64-bit · Tiếng Việt / English
 
 Ứng dụng desktop đọc phụ đề trực tiếp từ video, chỉnh sửa và dịch lời thoại, tạo giọng lồng tiếng bằng AI cục bộ, ghép MP4 và đọc sách. Dùng các chế độ offline khi đã cài đủ model. Không yêu cầu tài khoản Drive.
 
@@ -22,12 +22,17 @@ Chạy kiểm thử (Python 3.12):
     pip install -r requirements.txt -r requirements-dev.txt
     python scripts/check_features.py
 
-Cập nhật từ 3.1.8 hoặc 3.1.9 lên 3.1.10: `python packaging/build_update_3110.py` (cần NSIS). Lưu dự án, đóng app rồi chạy file `.exe`; mã cũ được sao lưu vào `backup_before_3.1.10`.
+Cập nhật từ 3.1.8, 3.1.9 hoặc 3.1.10 lên 3.1.11: `python packaging/build_update_3111.py` (cần NSIS). Lưu dự án, đóng app rồi chạy file `.exe`; mã cũ được sao lưu vào `backup_before_3.1.11`.
+
+## 3.1.11 · Thay bằng khoảng trắng hoặc để trống, sắp xếp Xem trước thanh lọc
+
+- **Tìm và thay thế**: để trống ô thay để xóa cụm từ, gõ một dấu cách để thay bằng khoảng trắng. Cột Sau thay thế cho xem trước. Xóa nhiều dòng cùng lúc sẽ hỏi lại. Câu chỉ có cụm từ đó được giữ nguyên.
+- **Xem trước thanh lọc**: nhấp tiêu đề **Áp dụng** để đưa các dòng Cần duyệt lên đầu. STT, Bắt đầu, Vai, OCR và Điểm giống cũng sắp xếp được. Chọn một dòng rồi nhấp **Bắt đầu** để xem các câu xung quanh.
 
 ## 3.1.10 · Thanh lọc, Tìm và thay thế
 
 - **Thanh lọc** gom các lần đọc của cùng một câu dù có dòng nhiễu xen giữa. Câu còn nghi ngờ được giữ và ghi “Cần duyệt” kèm điểm giống, thời gian và lý do.
-- **Tìm và thay thế**: Tìm chỉ định vị. Ô thay trống không còn xóa chữ; dùng **Xóa cụm từ…** khi thật sự muốn bỏ. Dòng vừa sửa bị bộ lọc ẩn sẽ được báo, kèm nút **Hiện dòng vừa sửa**.
+- **Tìm và thay thế**: Tìm chỉ định vị. Dòng vừa sửa bị bộ lọc ẩn sẽ được báo, kèm nút **Hiện dòng vừa sửa**.
 - **Biên tập**: nhấp tiêu đề **STT** hoặc **Bắt đầu** để về thứ tự thời gian. Nhấp chuột phải tiêu đề **OCR** để lọc theo độ tin cậy.
 
 ## 3.1.8 · Nhập Transcript
