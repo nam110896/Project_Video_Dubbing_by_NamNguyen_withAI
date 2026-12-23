@@ -121,20 +121,68 @@ def test_find_does_not_edit(film):
 
 @pytest.mark.parametrize("value", ["", "   ", "\t"])
 def test_blank_replacement_never_deletes(film, value):
+    """Never silently and never a whole line. Nam asked for "" and " " on 2026-12-23 (3.1.11)."""
     app, w = film
     e = w.editor
-    before = fill(e, SOUP, "toup 123")
+    before = fill(e, SOUP, "toup 123", "toup 123!")
+    asked = []
+    w.ask = lambda text: asked.append(text) or False
     d = dialog(e, "toup 123", value)
-    assert not any(b.isEnabled() for b in (d.single, d.all_checked, d.everything))
-    d.next()
-    d.one()
+    assert e.rows() == before  # finding alone changes nothing
+    assert ("cụm từ sẽ bị xóa" if value == "" else "khoảng trắng") in d.note.text()
+    assert d.t.item(0, 3).text() == "Hôm nay tôi ăn ở nhà."
+    assert d.t.item(1, 3).text() == d.t.item(2, 3).text() == "(giữ nguyên, câu sẽ trống)"
     d.apply()
-    d.apply_all()
+    if value == "":
+        d.apply_all()
+        assert e.rows() == before and len(asked) == 2 and "1 dòng" in asked[0]
+        w.ask = lambda text: True
+        d.apply_all()
+    assert words(e) == ["Hôm nay tôi ăn ở nhà.", "toup 123", "toup 123!"]
+    d.undo()
     assert e.rows() == before
+    d.preview()
     for key in ("", "  "):
         d.key.setText(key)
         d.preview()
         assert not d.results and d.note.text() == "Nhập từ cần tìm."
+
+
+@pytest.mark.parametrize("line, key, space, empty", [
+    ("mưa-gió", "-", "mưa gió", "mưagió"),
+    ("a - b - c", "-", "a b c", "a b c"),
+    ("Ăn toup, rồi về.", "toup", "Ăn, rồi về.", "Ăn, rồi về."),
+    ("toup toup ngon toup", "toup", "ngon", "ngon"),
+    ("“toup” ngon", "toup", "“ ” ngon", "“” ngon"),
+    ("mệt_quá_rồi", "_", "mệt quá rồi", "mệtquárồi")])
+def test_space_and_empty_replacements(film, line, key, space, empty):
+    app, w = film
+    e = w.editor
+    for value, wanted in ((" ", space), ("", empty)):
+        fill(e, line, "Câu khác.")
+        d = dialog(e, key, value)
+        d.apply_all()
+        assert words(e) == [wanted, "Câu khác."] == [r["text"] for r in saved(w)]
+        # One at a time reaches the same text and visits every match once.
+        fill(e, line, "Câu khác.")
+        d = dialog(e, key, value)
+        d.next()
+        for _ in range(line.count(key)):
+            d.one()
+        assert words(e) == [wanted, "Câu khác."]
+
+
+def test_one_blank_replacement_keeps_a_line_that_would_be_empty(film):
+    app, w = film
+    e = w.editor
+    before = fill(e, "toup", "ăn toup")
+    d = dialog(e, "toup", "")
+    d.next()
+    d.one()
+    assert e.rows() == before and "giữ nguyên" in d.note.text()
+    d.next()
+    d.one()
+    assert words(e) == ["toup", "ăn"]
 
 
 def test_delete_phrase_is_separate_and_confirmed(film):
@@ -349,6 +397,51 @@ def test_cleaning_preview_shows_reasons_and_undo(film, monkeypatch, tmp_path):
     w.ask = lambda text: True
     e.undo_review()
     assert e.rows() == before
+
+
+def test_cleaning_preview_sorts_by_what_needs_review(film, monkeypatch, tmp_path):
+    from app.review33 import Details
+    from core import cleaning302 as c
+    app, w = film
+    e = w.editor
+    line = "Ta sẽ đưa nàng về nhà trước khi trời tối."
+    e.fill([dict(cue(i, i + 1, t, conf), id=10 + i) for i, (t, conf) in enumerate(
+        [(line, .95), ("a U I", .4), (line.replace("trước", "trưóc"), .6), ("Vâng, đi thôi!", .9), ("Vâng, đi thôi nào!", .8)])])
+    before = e.rows()
+    cfg = c.snapshot314(root=tmp_path / "rules")
+    ds = c.analyze(before, cfg)
+    d = Details(e, before, [(x["group"], x["best"]) for x in ds], ds, cfg)
+    t = d.table
+    head = t.horizontalHeader()
+
+    def shown(col=0):
+        order = sorted(range(t.rowCount()), key=t.verticalHeader().visualIndex)
+        return [t.item(i, col).text() for i in order]
+
+    by_time = shown(1)
+    assert "2 cần duyệt" in d.note.text()
+    head.sectionClicked.emit(0)
+    assert shown() == ["Cần duyệt", "Cần duyệt", "Xóa", "Gộp"]
+    head.sectionClicked.emit(0)
+    assert shown() == ["Gộp", "Xóa", "Cần duyệt", "Cần duyệt"]
+    head.sectionClicked.emit(0)
+    # Approving a sorted row changes that row, and it leaves the review group.
+    first = next(i for i in range(t.rowCount()) if t.item(i, 0).text() == "Cần duyệt")
+    text = t.item(first, 6).text()
+    t.selectRow(first)
+    d.change("approve")
+    assert shown()[0] == "Cần duyệt" and shown(6)[0] != text and "1 cần duyệt" in d.note.text()
+    for col in (7, 4, 3, 1):
+        head.sectionClicked.emit(col)
+    assert shown(1) == by_time
+    head.sectionClicked.emit(7)
+    scores = [s for s in shown(7) if s.startswith("Giống")]
+    assert scores == sorted(scores) and [s for s in shown(7)][:len(scores)] == scores
+    head.sectionClicked.emit(5)  # text columns stay as they are
+    monkeypatch.setattr(c, "learned", lambda *_: None)
+    monkeypatch.setattr(w, "require", lambda: dict(duration=100))
+    d.finish()
+    assert words(e) == [line, "Vâng, đi thôi!", "Vâng, đi thôi nào!"]  # saved in time order
 
 
 def test_305_lines_with_roles(film, tmp_path):
