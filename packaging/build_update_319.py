@@ -13,7 +13,7 @@ NEW = ["core/pool.py", "core/health.py"]  # installed first: other files import 
 CHANGED = """app/appearance28.py app/audio_mixer_tab.py app/dashboard30.py app/export_tab.py
 app/main_window.py app/project16.py app/runner30.py app/tools229.py app/workspace.py
 core/audio_mixer.py core/audio_sync.py core/feedback14.py core/properties17.py core/queue30.py
-core/quick24.py core/reader28.py core/subtitle_manager.py core/video_exporter.py
+core/quick24.py core/reader28.py core/restore314.py core/subtitle_manager.py core/video_exporter.py
 tts/edge_pool.py tts/local18.py tts/multi.py tts/tts_cache.py tts/voice_manager.py""".split()
 KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\VietnameseSubtitleAIDubberPro"
 

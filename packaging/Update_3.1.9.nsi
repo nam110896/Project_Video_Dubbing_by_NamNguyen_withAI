@@ -112,6 +112,11 @@ Section
   CopyFiles /SILENT "$INSTDIR\_internal\core\reader28.py" "$INSTDIR\backup_before_3.1.9\core"
   IfErrors nobackup
   ClearErrors
+  IfFileExists "$INSTDIR\backup_before_3.1.9\core\restore314.py" +4
+  IfFileExists "$INSTDIR\_internal\core\restore314.py" 0 +3
+  CopyFiles /SILENT "$INSTDIR\_internal\core\restore314.py" "$INSTDIR\backup_before_3.1.9\core"
+  IfErrors nobackup
+  ClearErrors
   IfFileExists "$INSTDIR\backup_before_3.1.9\core\subtitle_manager.py" +4
   IfFileExists "$INSTDIR\_internal\core\subtitle_manager.py" 0 +3
   CopyFiles /SILENT "$INSTDIR\_internal\core\subtitle_manager.py" "$INSTDIR\backup_before_3.1.9\core"
@@ -218,6 +223,10 @@ Section
   ClearErrors
   SetOutPath "$INSTDIR\_internal\core"
   File "..\core\reader28.py"
+  IfErrors restore
+  ClearErrors
+  SetOutPath "$INSTDIR\_internal\core"
+  File "..\core\restore314.py"
   IfErrors restore
   ClearErrors
   SetOutPath "$INSTDIR\_internal\core"
