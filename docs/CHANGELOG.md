@@ -77,3 +77,9 @@ Chưa phát hành · Bộ đệm căn tốc độ thoại theo nội dung âm th
 - Biên tập: bỏ nút Khôi phục Timeline, hộp Tất cả OCR và ô phần trăm theo yêu cầu. Bộ lọc OCR chuyển vào menu tiêu đề cột và luôn được báo cạnh số dòng.
 - Hộp thoại ở giao diện tối có nền tối. Nút Hủy tiếng Anh ghi đúng Cancel thay vì Reset.
 - Phụ thuộc: sentencepiece 0.2.1 (PYSEC-2026-1909). Pillow chưa có bản sửa CVE-2026-137940; app không gọi ImageMath nên CI bỏ qua riêng mã này, có test canh.
+
+## 3.1.11 — Thay bằng khoảng trắng hoặc để trống, sắp xếp Xem trước thanh lọc
+
+- Tìm và thay thế: ô thay để trống xóa cụm từ, ô thay chỉ có dấu cách thay bằng một khoảng trắng. Không để lại hai dấu cách liền nhau. Xóa nhiều dòng phải xác nhận; câu sẽ trống được giữ nguyên và ghi rõ; vẫn hoàn tác được. Thay cho quy tắc 3.1.10 (khóa nút khi ô thay trống) theo yêu cầu của Nam ngày 23/12/2026.
+- Cặp TXT không có vế phải vẫn chỉ được áp dụng qua Xóa cụm từ.
+- Xem trước thanh lọc: nhấp tiêu đề cột để sắp xếp theo Áp dụng, STT, Bắt đầu, Vai, OCR, Điểm giống. Cột Áp dụng đưa dòng cần duyệt lên đầu, in đậm; dòng ghi chú có số dòng cần duyệt. Kết quả lưu luôn theo thời gian.

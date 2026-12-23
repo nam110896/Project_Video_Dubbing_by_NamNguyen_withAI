@@ -129,7 +129,7 @@ def load_film(root, j):
 
 
 def display(m, root):
-    m.setWindowTitle(TITLE + "  •  3.1.10" + ("  •  " + root.name if root else ""))
+    m.setWindowTitle(TITLE + "  •  3.1.11" + ("  •  " + root.name if root else ""))
     m.workspace.portable = root
     m.project_location.setText(str(root) if root else "")
     m.output.path.setReadOnly(bool(root))
