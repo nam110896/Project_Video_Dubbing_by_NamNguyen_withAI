@@ -31,7 +31,7 @@ def measure(cancel_after=None):
     t=QTimer(); t.timeout.connect(beat); t.start(50)
     result=[]
     w.run(lambda j: video_exporter.export(v,rows,paths,opt,out,"ui",j), result.append)
-    job=w.worker.job; start=time.monotonic(); clicks=0
+    start=time.monotonic()
     while w.worker:
         app.processEvents(); time.sleep(.005)
         if cancel_after and time.monotonic()-start>cancel_after and "c" not in state:
