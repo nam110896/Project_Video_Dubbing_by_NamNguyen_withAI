@@ -1,4 +1,5 @@
 """Translate presentation only. Preserve project keys, input text and model IDs."""
+import re
 from PySide6.QtCore import QSettings,QEvent,QObject,Qt
 from PySide6.QtWidgets import (QDialog,QLineEdit,QPlainTextEdit,QLabel,QAbstractButton,QGroupBox,QTableWidget,QComboBox,
     QStyledItemDelegate,QStylePainter,QStyleOptionComboBox,QStyle,QHBoxLayout,QWidget,QApplication,QMessageBox)
@@ -32,7 +33,7 @@ QPushButton,QComboBox,QLineEdit,QSpinBox,QDoubleSpinBox,QTabBar::tab {background
 QPushButton:hover,QTabBar::tab:hover {background:#e1f1fa}
 QPushButton#primary,QTabBar::tab:selected {background:#08796e;color:white;border-color:#08796e}
 QPushButton#wipe {background:#ffeded;color:#8c2033}
-QPushButton:disabled,QComboBox:disabled {background:#e5ecf2;color:#667582}
+QPushButton:disabled,QPushButton#primary:disabled,QComboBox:disabled {background:#e5ecf2;color:#667582}
 QAbstractItemView,QPlainTextEdit,QTextEdit {background:#fff;color:#173249;selection-background-color:#08796e;selection-color:white;gridline-color:#d2dee7}
 QHeaderView::section {background:#dce8f2;color:#183849;padding:5px}
 QProgressBar {background:#deebf5;color:#132c40;text-align:center;border:0}
@@ -48,7 +49,30 @@ TEXT.update({
     "Ưu tiên giọng Anh cho đoạn EN trong sách":"Prefer the English voice for English passages",
     "Tìm trước, sau đó chọn thay một vị trí hoặc các dòng đã tích.":"Find first, then replace one occurrence or all checked rows.",
     "Đã đến cuối. Nhấn Tìm tiếp để bắt đầu lại.":"Reached the end. Select Find next to restart.",
+    "Phân biệt hoa thường":"Match case", "Nguyên từ":"Whole word", "Dùng danh sách TXT":"Use TXT list",
+    "Thêm cặp":"Add pair", "Lưu từ điển":"Save dictionary", "Sau thay thế":"After replacing",
+    "Toàn bộ transcript":"Whole transcript", "Dòng đang hiện":"Visible rows", "Dòng đã chọn":"Selected rows",
+    "Mỗi dòng một cặp, ví dụ toup 123 = soup cua":"One pair per line, for example toup 123 = soup cua",
+    "Lọc theo OCR":"Filter by OCR", "Hiện dòng có độ tin cậy dưới (%)":"Show rows with confidence below (%)",
+    "Tìm":"Find", "Thay":"Replace", "Tìm trước":"Find previous", "Thay các dòng đã tích":"Replace checked rows",
+    "Thay tất cả trong phạm vi":"Replace all in scope", "Xóa cụm từ…":"Delete phrase…", "Số lần":"Matches",
+    "Câu chứa kết quả đang chọn":"Line with the current match", "Hiện dòng vừa sửa":"Show edited rows", "Bỏ lọc":"Clear filters",
+    "Về thứ tự thời gian":"Back to time order", "Nhập từ cần tìm.":"Enter text to find.",
+    "Tất cả OCR":"All OCR", "Dưới 50%":"Below 50%", "Dưới 70%":"Below 70%", "Dưới 80%":"Below 80%", "Dưới 90%":"Below 90%", "Tùy chỉnh":"Custom",
+    "Không tìm thấy trong phạm vi đã chọn.":"No match in the selected scope.",
+    "Điểm giống / Thời gian / Lý do":"Similarity / Time / Reason", "Tích / bỏ tích":"Check / uncheck",
 })
+EDITOR=[(re.compile(a),b) for a,b in (
+    (r"^Đang lọc: ","Filtered by: "),
+    (r"^Đã sửa, (\d+) dòng đang bị ẩn bởi bộ lọc$",r"Edited, \1 rows hidden by the filter"),
+    (r"^Đã lưu thay đổi ở (\d+) dòng\.$",r"Saved changes in \1 rows."),
+    (r"^(\d+) vị trí • (\d+) dòng • (\d+) dòng sẽ đổi\. Bỏ tích để giữ nguyên\.$",r"\1 matches • \2 rows • \3 rows will change. Uncheck to keep."),
+    (r"^(\d+) vị trí • (\d+) dòng\. Nhập nội dung thay để bật các nút Thay\.$",r"\1 matches • \2 rows. Enter a replacement to enable the Replace buttons."))]
+def known(s):
+    """Editor messages that contain numbers."""
+    for pattern,new in EDITOR:
+        if pattern.search(s):return pattern.sub(new,s)
+
 def translate(s):
     if s in TEXT:return TEXT[s]
     s=s.replace("% + giọng 100%. Tự lưu âm thanh mỗi 5 phút phim và dùng lại khi xuất tiếp. Giữ hình H.264, HEVC hoặc AV1 khi tương thích.","% + 100% narration. Audio is cached every five minutes. Compatible H.264, HEVC and AV1 streams are copied.")
@@ -102,7 +126,7 @@ class Appearance(QObject):
         s=w.title() if group else w.text()
         old,last=self.labels.get(w,(s,s))
         if s!=last:old=s
-        new=translate(old) if self.en else old
+        new=(known(old) or translate(old)) if self.en else old
         self.labels[w]=(old,new)
         if s!=new:(w.setTitle if group else w.setText)(new)
 
@@ -148,7 +172,7 @@ class Appearance(QObject):
             if e.type() in (QEvent.Show,QEvent.Paint) and isinstance(w,(QLabel,QAbstractButton)) and w in self.labels:
                 self.update_label(w)
             if e.type() in (QEvent.Show,QEvent.Paint) and isinstance(w,(QAbstractButton,QLabel)) and w not in self.labels and isinstance(w.window(),QDialog) and self.owns_dialog(w):
-                value = TEXT.get(w.text())
+                value = TEXT.get(w.text()) or known(w.text())
                 if value and value != w.text():w.setText(value)
             if e.type()==QEvent.Show and isinstance(w,QDialog) and self.owns_dialog(w):
                 w.setWindowTitle(translate(w.windowTitle()))

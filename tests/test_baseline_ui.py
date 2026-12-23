@@ -11,6 +11,11 @@ from PySide6.QtWidgets import QApplication, QCheckBox, QPushButton
 BASELINE = Path(__file__).with_name("baseline_surface.json")
 
 
+# Removed on Nam's request of 2026-12-23. Clicking the STT or Bắt đầu header, or the
+# header menu, gives the same result: tests/test_replace3110.py::test_time_order_without_button.
+RETIRED = {"Biên tập": ["Khôi phục Timeline"]}
+
+
 def labels(widget):
     found = [w.text() for kind in (QPushButton, QCheckBox) for w in widget.findChildren(kind)]
     return sorted(Counter(t for t in found if t).elements())
@@ -53,7 +58,7 @@ def test_no_control_tab_or_queue_mode_disappeared():
     assert set(old["queue_modes"]) <= set(now["queue_modes"])
     assert [t for t in now["tabs"] if t in old["tabs"]] == old["tabs"]
     for name, wanted in old["tab_controls"].items():
-        missing = Counter(wanted) - Counter(now["tab_controls"][name])
+        missing = Counter(wanted) - Counter(now["tab_controls"][name]) - Counter(RETIRED.get(name, []))
         assert not missing, f"{name}: {sorted(missing)}"
     missing = Counter(old["dashboard"]) - Counter(now["dashboard"])
     assert not missing, f"dashboard: {sorted(missing)}"

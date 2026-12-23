@@ -74,7 +74,7 @@ class Window(QMainWindow):
         self.download_ai = btn("Tải AI", lambda: open_setup(self, True))
         self.install_ai = btn("Cài AI", lambda: open_setup(self, False))
         self.generated_files = {}
-        self.setWindowTitle(TITLE + "  •  3.1.9")
+        self.setWindowTitle(TITLE + "  •  3.1.10")
         self.resize(1330, 805)
         self.setAcceptDrops(True)
         self.local_lock=None
@@ -894,6 +894,10 @@ class Window(QMainWindow):
         from core import cleaning302
         cleaning=cleaning302.policy(self)
         cleaning_home=self.workspace.home
+        doubts=set()  # start times of lines kept for a later look; Auto never waits
+
+        def doubt_note():
+            return f" • {len(doubts)} dòng nghi ngờ, xem Cleaning/*-review.txt" if doubts else ""
 
         def review(j):
             j.report(0, summary)
@@ -998,6 +1002,8 @@ class Window(QMainWindow):
                 final_cfg=cleaning if steps["second"] else dict(cleaning,mode="safe")
                 after=cleaning302.analyze(checked,final_cfg,merge=scan_flags["dedupe"],noise=scan_flags["filter_noise"],job=j)
                 cleaning302.report(cleaning_home,"after-ai",after,cleaning)
+                doubts.update(d["group"][0]["start"] for d in [*(decisions or []),*after]
+                              if d["best"] and cleaning302.doubtful(d))
             accepted = [
                 dict(b, status="approved")
                 for _, b in (
@@ -1030,7 +1036,7 @@ class Window(QMainWindow):
             self.editor.snapshot = previous or rows
             self.editor.undo_button.setEnabled(True)
             self.editor.receipt.setText(
-                f"Quét {len(rows)} ({rate_label}) • Thanh lọc lần 1 còn {first_count} • Sau AI và Thanh lọc lần 2 còn {len(accepted)}"
+                f"Quét {len(rows)} ({rate_label}) • Thanh lọc lần 1 còn {first_count} • Sau AI và Thanh lọc lần 2 còn {len(accepted)}" + doubt_note()
             )
             if not steps["render"]:
                 self.tabs.setCurrentIndex(2)
@@ -1076,7 +1082,7 @@ class Window(QMainWindow):
                 self.output.refresh_tracks(track)
                 self.show_timing(accepted, fitted)
                 self.editor.receipt.setText(
-                    f"Quét {len(rows)} ({rate_label}) • Thanh lọc lần 1 còn {first_count} • Sau AI và Thanh lọc lần 2 còn {len(accepted)}"
+                    f"Quét {len(rows)} ({rate_label}) • Thanh lọc lần 1 còn {first_count} • Sau AI và Thanh lọc lần 2 còn {len(accepted)}" + doubt_note()
                 )
                 self.editor.snapshot = previous or rows
                 self.editor.undo_button.setEnabled(True)
