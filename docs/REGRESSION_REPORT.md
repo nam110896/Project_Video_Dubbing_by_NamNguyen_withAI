@@ -122,3 +122,13 @@ Quay lui: chép app, core, tts trong backup_before_3.1.10 đè lên _internal, h
 
 Thay đổi theo yêu cầu, không phải sửa lỗi: test_blank_replacement_never_deletes đổi kỳ vọng từ "không thay gì" sang "không xóa khi chưa xác nhận và không làm trống câu". Test mới: test_space_and_empty_replacements, test_one_blank_replacement_keeps_a_line_that_would_be_empty, test_cleaning_preview_sorts_by_what_needs_review.
 Quay lui: chép app, core, tts trong backup_before_3.1.11 đè lên _internal, hoặc revert PR.
+
+## 3.1.12 (23/12/2026) · nền 28e6e47
+
+| Hiện tượng | Nguyên nhân | Test |
+|---|---|---|
+| Bỏ cụm từ đầu câu còn lại dấu chấm thừa ". ngoài…" | without chỉ dọn dấu cách, không dọn dấu câu | test_space_and_empty_replacements |
+| Câu hết chữ không thể bỏ bằng Thay thế | 3.1.11 luôn giữ nguyên câu đó | test_blank_replacement_never_deletes, test_one_blank_replacement_keeps_a_line_that_would_be_empty |
+
+Hai test sau đổi kỳ vọng theo yêu cầu mới. test_delete_phrase_is_separate_and_confirmed chuyển sang danh sách TXT vì nút này chỉ còn dùng ở đó.
+Quay lui: chép app, core, tts trong backup_before_3.1.12 đè lên _internal, hoặc revert PR.

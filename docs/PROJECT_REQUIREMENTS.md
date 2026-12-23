@@ -57,3 +57,5 @@ REQ-004 · 3.1.6 · Với lượt đa khung mới có Thanh lọc, lọc xong tr
 3.1.10 · Yêu cầu ngày 23/12/2026. REQ-004: gom câu trùng trong 5 giây kể cả khi có nhiễu xen giữa, không đủ chắc chắn thì giữ và đánh dấu duyệt. REQ-006: tìm tách khỏi thay, ô thay trống không xóa chữ, báo dòng bị bộ lọc ẩn, bỏ nút Khôi phục Timeline và hộp lọc OCR khỏi hàng công cụ.
 
 3.1.11 · Yêu cầu ngày 23/12/2026. REQ-006: cho thay bằng chuỗi rỗng và khoảng trắng, thay cho quy tắc "ô thay trống không xóa chữ" của 3.1.10. Vẫn giữ: không xóa âm thầm, không làm trống cả câu. REQ-004: Xem trước thanh lọc sắp xếp được để tìm dòng cần duyệt.
+
+3.1.12 · Yêu cầu ngày 23/12/2026. REQ-006: thay thế chỉ tác động cụm từ đang tìm; chỉ khi câu không còn chữ mới xóa dòng, có hỏi lại.
