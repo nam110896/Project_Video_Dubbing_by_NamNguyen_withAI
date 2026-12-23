@@ -43,3 +43,6 @@ BLOCKED · Chưa xác minh toàn bộ tag, release, quy tắc bảo vệ nhánh 
 REASON · Phiên kết nối chỉ cung cấp một phần thông tin kho.
 REQUIRED ACCESS OR INPUT · Danh sách refs, release và cài đặt bảo vệ từ chủ kho.
 NEXT ACTION · Đối chiếu SHA mới với HISTORY.md trước khi mở rộng phạm vi kết luận.
+
+
+3.1.6 · Đã thử khôi phục từ checkpoint thô khi ngắt bước đối chiếu. Không sửa transcript cũ. Có thể quay lại bằng bản sao 3.1.5 và dữ liệu trước khi thử.

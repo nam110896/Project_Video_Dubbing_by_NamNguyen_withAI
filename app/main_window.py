@@ -74,7 +74,7 @@ class Window(QMainWindow):
         self.download_ai = btn("Tải AI", lambda: open_setup(self, True))
         self.install_ai = btn("Cài AI", lambda: open_setup(self, False))
         self.generated_files = {}
-        self.setWindowTitle(TITLE + "  •  3.1.5")
+        self.setWindowTitle(TITLE + "  •  3.1.6")
         self.resize(1330, 805)
         self.setAcceptDrops(True)
         self.local_lock=None
@@ -904,6 +904,11 @@ class Window(QMainWindow):
                 j.report = lambda f, msg: report(
                     0.5 * f, f"1/7 Quét phụ đề • {rate_label} • " + msg
                 )
+                frame_decisions = []
+                first = cleaning302.frame_filter(
+                    cleaning,backend,scan_flags["dedupe"],scan_flags["filter_noise"],
+                    j,cleaning_home,frame_decisions
+                ) if steps["first"] else None
                 rows = scan(
                     v,
                     roi,
@@ -915,17 +920,20 @@ class Window(QMainWindow):
                     dedupe=scan_flags["dedupe"],
                     filter_noise=scan_flags["filter_noise"],
                     span=span,
-                    safe_clean=cleaning is not None,
+                    safe_clean=cleaning is not None, before_frames=first,
                 )
                 j.check()
                 report(
                     0.5,
                     "2/7 Chuẩn bị phụ đề ngoại ngữ"
                     if foreign
-                    else "2/7 Thanh lọc trước AI",
+                    else ("2/7 Chuẩn bị câu đã đối chiếu" if first else "2/7 Thanh lọc trước AI"),
                 )
                 decisions=None
-                if cleaning is not None and not foreign:
+                if first is not None:
+                    filtered = rows
+                    decisions = frame_decisions
+                elif cleaning is not None and not foreign:
                     current=cleaning if steps["first"] else dict(cleaning,mode="safe")
                     decisions=cleaning302.analyze(rows,current,merge=scan_flags["dedupe"],noise=scan_flags["filter_noise"],job=j,continuous_ocr=steps["first"])
                     cleaning302.report(cleaning_home,"before-ai",decisions,cleaning)

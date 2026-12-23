@@ -12,3 +12,8 @@
 | 14e8a560 | Bản 3.1.4 gom các cập nhật nhập transcript, dịch, giọng Anh, tuyến queue mới và Thanh lọc. |
 | Nhánh audit | Lưu prompt, kế hoạch, lịch sử theo tệp, yêu cầu, kiểm thử hồi quy và quy tắc duy trì. Chưa phát hành phiên bản Windows mới. |
 | 3.1.5 thử nghiệm | R01 và R02 thêm kiểm tra ngữ cảnh, bộ lọc duyệt mới và bảo vệ khi AI đề xuất thay câu. Giữ snapshot cũ, hoàn tác và các tuyến hàng đợi. Không gỡ tính năng. |
+
+
+3.1.6 · Đưa Thanh lọc lên trước bước đối chiếu đa khung. Giữ dữ liệu thô, các cờ duyệt, mốc đầu và tác vụ cũ.
+
+3.1.6 · Thêm hướng dẫn nâng cấp, mẫu PR, kiểm tra ID và phát hiện mất bài kiểm thử so với nhánh gốc. Giữ nguyên prompt kiểm kê lịch sử.

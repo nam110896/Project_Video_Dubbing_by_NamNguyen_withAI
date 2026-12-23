@@ -13,3 +13,6 @@
 ## Giới hạn bằng chứng
 
 Phiên làm việc bắt đầu bằng bản ZIP 3.1.4 ngoài Git. Tạo thư mục riêng và kiểm tra trạng thái sạch trong bản sao cục bộ, không chạm thư mục người dùng. Đã đối chiếu SHA blob 15 tệp chính gồm AGENTS, README, requirements, main, UI, bộ lọc, queue và test với GitHub. Không coi lịch sử Git cục bộ tạm là lịch sử upstream. GitHub search trả về 8 commit, compare từ 521c5474 đến 14e8a560 cho 7 commit tiếp theo. Bảy cặp liền nhau đều cách nhau một commit. Xem HISTORY.md. Không thấy issues, PR hay lượt Actions tại HEAD khi bắt đầu. GitHub connector không liệt kê được tags, Releases và rulesets. Chưa xác nhận sự hiện diện hay vắng mặt của chúng. Chỉ dùng hội thoại được cung cấp và các bản lưu có thể đọc. Không giả định có lịch sử ChatGPT khác.
+
+
+3.1.6 · Hai đường gọi scan truyền bộ lọc trước đối chiếu từ cleaning302.frame_filter. Chỉ snapshot có preverify316 dùng thứ tự mới. checkpoint luôn chứa dòng thô. Trước khi đối chiếu, ghi báo cáo ocr hoặc before-ai. Dùng lại danh sách quyết định cho AI, không chạy lại bộ lọc trước AI lần hai.

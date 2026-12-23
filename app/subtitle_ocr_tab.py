@@ -433,6 +433,7 @@ class Ocr(Page):
 
         def run_scan(j):
             from core.finishing import filter_dialogue
+            first = cleaning302.frame_filter(cleaning,opts[2],merge,enabled,j,home)
             result, raw = scan(
                 *opts,
                 j,
@@ -441,9 +442,11 @@ class Ocr(Page):
                 keep_raw=True,
                 filter_noise=enabled,
                 span=span,
-                safe_clean=cleaning is not None,
+                safe_clean=cleaning is not None, before_frames=first,
             )
             j.check()
+            if first is not None:
+                return result, raw
             if cleaning is not None:
                 cfg=cleaning if opts[2] not in FOREIGN else dict(cleaning,mode="safe",pack=dict(cleaning["pack"],rules=[],custom=[]))
                 decisions=cleaning302.analyze(result,cfg,merge=merge,noise=enabled,job=j,continuous_ocr=True)

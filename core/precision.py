@@ -92,7 +92,7 @@ def verify(rows, video, roi, engine, threshold, job):
     indices = [
         i
         for i, r in enumerate(rows)
-        if uncertain(r["text"], r["confidence"], threshold)
+        if r.get("incomplete") or uncertain(r["text"], r["confidence"], threshold)
     ]
     if not indices:
         return out
@@ -132,10 +132,10 @@ def verify(rows, video, roi, engine, threshold, job):
         confirmed = complete.get(i,[])
         longer = [(s,p) for s,p in confirmed if p>=.55 and fragment(base[0],s)
                   and sum(words(s)==words(a) for a,_ in confirmed)>=2]
+        if row.get("incomplete") and not longer:
+            continue
         t, c = choose(longer or [base] + alts, True)
         if fragment(t,base[0]):
-            continue
-        if row.get("incomplete") and not longer:
             continue
         if not t or (
             re.findall(r"\d+", base[0]) != re.findall(r"\d+", t) and base[1] >= 0.7

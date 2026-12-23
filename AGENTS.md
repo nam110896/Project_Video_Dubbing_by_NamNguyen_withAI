@@ -1,3 +1,7 @@
+# Start every update here
+
+Read docs/UPDATE_PROMPT.md and follow docs/UPDATE_PLAN.md before planning any change. Users only need to describe the new request. Keep docs/AUDIT_PROMPT.txt as the historical audit record. Run scripts/check_preservation.py against the base SHA and scripts/check_features.py before delivery. Use .github/pull_request_template.md.
+
 # Video Dubber release workflow
 
 - Ordinary feature changes: update source, regression tests and the small cumulative Windows updater. Preserve the current project and voice checkpoints.
