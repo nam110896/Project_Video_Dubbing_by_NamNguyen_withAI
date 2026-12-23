@@ -1,0 +1,40 @@
+# Tool settings only. The app is not installed as a package.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py312"
+include = ["main.py", "app/**/*.py", "config/**/*.py", "core/**/*.py", "tts/**/*.py",
+           "scripts/**/*.py", "tests/**/*.py", "packaging/**/*.py"]
+
+[tool.ruff.lint]
+# Errors that break at run time (syntax, undefined names, unused results). Not a style gate.
+select = ["E9", "F"]
+# The UI modules use "from .widgets import *" throughout; unused imports include re-exports.
+ignore = ["F401", "F403", "F405"]
+
+[tool.ruff.lint.per-file-ignores]
+# F811: pytest fixtures imported from another test module.
+"tests/**" = ["F841", "F811"]
+# Names bound before first use at run time (short-circuit / first loop turn); covered by tests.
+"core/reader28.py" = ["F821"]
+"tts/local18.py" = ["F821"]
+# Existing unused locals, left in place.
+"app/defaults.py" = ["F841"]
+"app/main_window.py" = ["F841"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["config", "core", "tts"]
+ignore_missing_imports = true
+follow_imports = "silent"
+
+# Two existing annotation gaps; remove these entries when the modules are typed.
+[[tool.mypy.overrides]]
+module = ["core.offline_nmt"]
+disable_error_code = ["var-annotated"]
+
+[[tool.mypy.overrides]]
+module = ["core.reader28"]
+disable_error_code = ["assignment"]

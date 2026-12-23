@@ -1,0 +1,68 @@
+name: Quality
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-dev.txt numpy==2.2.6
+      - run: ruff check .
+      - run: mypy
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg libsndfile1 libegl1 libgl1
+      - if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - run: python -m pip install -r requirements-dev.txt numpy==2.2.6 opencv-python-headless==4.11.0.86 soundfile Pillow requests
+      # On Windows the app runs FFmpeg from bin\, so put the installed tools there.
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force bin | Out-Null
+          $real = Get-ChildItem C:\ProgramData\chocolatey\lib\ffmpeg -Recurse -Filter ff*.exe
+          $real | Where-Object Name -in 'ffmpeg.exe','ffprobe.exe' | Copy-Item -Destination bin
+      - run: python -m pytest --noconftest -q --timeout=120 tests/test_qa_subtitles.py tests/test_qa_tts.py tests/test_qa_media.py tests/test_qa_recovery.py
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Reports known vulnerabilities without blocking until the pinned versions are reviewed.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-dev.txt
+      - run: pip-audit -r requirements.txt
