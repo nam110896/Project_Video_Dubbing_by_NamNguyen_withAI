@@ -36,6 +36,9 @@
 | FEAT-032 | REQ-032 | Mở DB thử của phiên bản trước, xác nhận không mất bản ghi | TEST NOT RUN · thủ công |
 | FEAT-033 | REQ-033 | Kiểm tra năm dòng đầu tập 13 và đối chứng mã sản phẩm, phần trăm | 3.1.5 đạt 5 trên 5, chờ UI |
 | FEAT-034 | REQ-034 | Kiểm tra phạm vi nhập trong README, không tự động tải URL | TEST NOT RUN · thủ công |
+| FEAT-035 | REQ-035 | tests/test_queue_flow.py | Đạt trên Linux |
+| FEAT-036 | REQ-036 | tests/test_queue_flow.py | Đạt trên Linux |
+| FEAT-037 | REQ-037 | tests/test_desktop.py | Đạt trên Linux |
 
 ## Kết quả 3.1.5
 
@@ -56,3 +59,11 @@ Chạy scripts/check_preservation.py --base BASE_SHA để đối chiếu ID và
 3.1.7 · Chạy scripts/check_features.py. Với PySide6 6.8.3 dùng QT_QPA_PLATFORM=offscreen và python -m pytest --noconftest tests/test_editor317.py. Thử xuất SRT có ID thưa, hoàn tác gộp, thay theo vị trí, nút di chuyển và duyệt gợi ý. TEST NOT RUN · Windows thật, đối chiếu âm thanh gốc.
 
 3.1.8 · FEAT-007/008 · tests/test_import318.py chạy trong check_features. Chạy thêm QT_QPA_PLATFORM=offscreen python -m pytest --noconftest tests/test_import_ui318.py với LOCALAPPDATA tạm để kiểm tra hủy, nhập, xuất và VietCheck.
+
+## Phase 5
+
+`scripts/check_features.py` gồm thêm tests/test_baseline_ui.py và tests/test_narration_guard.py. Khi chủ ý đổi nhãn giao diện, cập nhật tests/baseline_surface.json trong cùng thay đổi và nêu rõ trong PR.
+
+## Phase 6
+
+Bộ test_qa_* nằm trong scripts/check_features.py. Phạm vi, lỗi còn lại và nguyên nhân: QA_REPORT.md.

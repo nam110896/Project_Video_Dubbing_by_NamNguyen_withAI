@@ -51,3 +51,39 @@ NEXT ACTION · Đối chiếu SHA mới với HISTORY.md trước khi mở rộn
 3.1.7 · Mã nguồn từng dùng chung cột STT và ID, gộp thủ công đánh lại cả bảng. Thuật toán cũ còn bỏ sót nhóm OCR xen kẽ các biến thể. Dùng tests/test_similarity317.py và tests/test_editor317.py. Không coi mức 70% là bằng chứng đủ để xóa. Giữ dự án và bản cài 3.1.6 trước khi nâng cấp để quay lui.
 
 3.1.8 · Nền 3.1.7 (3c411fcc). Mẫu 305 câu từng chứa [Vai A] trong toàn bộ lời thoại. Đã đối chiếu nhập, lưu và xuất qua Qt offscreen, giữ đủ 305 câu và mốc. Đạt 55 unittest, 58 pytest và 6 Qt riêng. Chưa chạy Windows thật. Sao lưu dự án trước khi cập nhật. Đóng app và phục hồi bản sao 3.1.7 nếu cần quay lui.
+
+Chưa phát hành · FEAT-014: tái hiện được lỗi dùng lại .fit.wav cũ sau khi tạo lại giọng, đã sửa trong core/audio_sync.py, kiểm thử tests/test_fit_cache.py. Tệp .fit.wav tạo trước bản sửa không được dùng lại, app căn lại một lần. Chưa kiểm thử trên Windows.
+
+## Chưa phát hành — tối ưu pipeline (Phase 2)
+
+- Giọng đọc im lặng hoàn toàn cho câu có chữ/số nay bị coi là lỗi, không được lưu cache.
+- Sau khi ghép, báo số câu đọc lấn sang câu kế (không đổi mốc thời gian hay âm thanh).
+- Ước tính dung lượng trống tính theo đúng các tệp trung gian được tạo.
+- Ghi tệp lỗi không để lại tệp tạm; cài model tách nhạc lỗi giữ nguyên model cũ.
+
+Kiểm tra trên Linux: tests/test_pipeline.py, check_features, check_preservation và xuất thật mono/stereo/5.1/WEBM/không audio đạt.
+Toàn bộ test so với main: không có lỗi mới; các lỗi sẵn có giữ nguyên (nhiều lỗi do thiếu model).
+Chưa kiểm tra trên Windows và với model thật.
+
+## Chưa phát hành — hiệu năng (Phase 3)
+
+- Tạo bản tăng tốc lời thoại và các đoạn AAC của MP4 nhanh song song, có giới hạn theo cài đặt hiệu suất.
+- Giảm một nửa dung lượng gain.wav. Số đo: docs/PERFORMANCE_PHASE3.md.
+
+## Chưa phát hành — quy trình ba bước
+
+- Hàng đợi hiện tổng thời gian chạy (gồm các lần chạy lại, không tính lúc tạm dừng).
+- Nút “Giọng đã xong → thêm lượt MP4”: tạo lượt Voice → MP4 từ MP3 và .timing.json đã lưu, không tạo giọng lại.
+- Máy được Auto xếp Low Memory chạy tối đa 2 tiến trình FFmpeg song song.
+
+## Chưa phát hành — trải nghiệm Windows (Phase 4)
+
+- Lúc mở app, báo tên tệp bị thiếu (FFmpeg, model trong manifest, VieNeu Nano).
+- Thư mục xuất đã chọn được dùng cho dự án mới; hồ sơ cấu hình đã lưu vẫn được ưu tiên.
+- Mở dự án nhanh hơn (không đặt lại stylesheet trùng); danh sách giọng VieNeu chỉ đọc một lần.
+- Lỗi thiếu thư viện có thông báo tiếng Việt; events.log ghi tên tệp và số dòng nơi lỗi, không ghi nội dung.
+- Lưu ý khi đóng gói bản cập nhật: có hai module mới core/pool.py và core/health.py.
+
+## Phase 5 (23/12/2026)
+
+So với 536782d: xem PHASE5_BASELINE.md. Không có lỗi test mới do nhánh. Chưa thử Windows và model thật.
