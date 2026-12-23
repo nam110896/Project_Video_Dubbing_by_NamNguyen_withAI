@@ -1,9 +1,17 @@
 # Video Dubber Pro — Vietnamese Subtitle AI Dubber
 
 **Tác giả:** Nam Nguyen  
-**Phiên bản mã nguồn:** 3.1.4 · Windows 10/11 64-bit · Tiếng Việt / English
+**Phiên bản mã nguồn:** 3.1.5 · Windows 10/11 64-bit · Tiếng Việt / English
 
 Ứng dụng desktop đọc phụ đề trực tiếp từ video, chỉnh sửa và dịch lời thoại, tạo giọng lồng tiếng bằng AI cục bộ, ghép MP4 và đọc sách. Dùng các chế độ offline khi đã cài đủ model. Không yêu cầu tài khoản Drive.
+
+## Bản thử 3.1.5
+
+Sao lưu dự án và đóng ứng dụng. Gói cập nhật nhỏ trong packaging/delta315 chỉ dùng cho bản 3.1.4 ở vị trí mặc định. Chưa kiểm thử trực tiếp trên Windows.
+
+Trong **Biên tập → Thanh lọc → Xem trước thanh lọc**, chọn **Nhiễu và cụm đa nghĩa**. Đối chiếu ảnh trước khi sửa hay xóa. Bỏ dấu chọn để giữ nhóm gốc. Sau khi áp dụng, dùng **Hoàn tác** ngay trong Biên tập và lưu lại dự án. Các cờ mới giữ nguyên lời thoại trong Auto Process, nên hãy duyệt trước khi tạo giọng nếu cần loại nhiễu. Lượt cũ tiếp tục theo cấu hình đã lưu.
+
+Xem [kế hoạch](docs/RECOVERY_PLAN.md) và [kết quả](docs/REGRESSION_REPORT.md). Chạy kiểm thử bằng `python scripts/check_features.py`.
 
 ## Cập nhật 3.1.4
 
@@ -171,15 +179,15 @@ py -3.12 packaging/assemble_from_full.py $base --base-sha256 $hash --seven $seve
 
 Đổi các đường dẫn công cụ nếu cài tại vị trí khác. Script xác minh checksum nền và model, ghép code hiện tại vào runtime, chạy NSIS rồi giải nén bộ cài để đối chiếu từng tệp. Kết quả:
 
-- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.1.4.exe`
-- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.1.4.sha256.txt`
+- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.1.5.exe`
+- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.1.5.sha256.txt`
 
 EXE vừa tạo có thể có SHA khác EXE phát hành vì nội dung/metadata build thay đổi. Test trên Windows trước khi phân phối. Nếu muốn rebuild chỉ từ dependency wheel mà không có bộ cài nền, cần cung cấp model, bin, notices và dựng launcher/runtime tương thích; các script PyInstaller/Inno Setup cũ chỉ để tham khảo, chưa xác minh cho clean build 3.0.2 và updater có thể không tương thích với launcher khác.
 
 ### 4.2 Gói cập nhật nhỏ (cho bản đã cài)
 
 ```powershell
-py -3.12 packaging/build_update_314.py --makensis "C:\Program Files (x86)\NSIS\makensis.exe" --source-zip
+py -3.12 packaging/build_update_315.py --makensis "C:\Program Files (x86)\NSIS\makensis.exe" --source-zip
 ```
 
 Kết quả ở `dist/`: Update EXE và ZIP mã nguồn đã track trong Git. Nếu dùng ZIP mã nguồn không có thư mục .git, bỏ tham số `--source-zip`. Update không thay thế Full Setup, không chứa runtime/model. Chỉ dùng với bản nền tương thích.
@@ -220,14 +228,14 @@ Từ 3.0.4, khi không có Inst HQ 3 hợp lệ, app tự dùng Basic cho lượ
 
 Nếu ghép MP3 bên ngoài, chỉ xác nhận ghép nhanh khi đã căn đúng phim; sai lệch thời lượng tối đa 0,3 giây. Đặt `.timing.json` cạnh MP3 nếu có. Lượt lỗi có thể tự thử lại theo cấu hình (mặc định 3 lần, chờ 20 giây; lỗi cấu hình hoặc dừng chủ động không tự retry).
 
-### Thanh lọc V2 (3.0.2)
+### Thanh lọc V2 (3.1.4)
 
-Có sẵn 860 quy tắc, 42 quy tắc có thể tự sửa khi đủ điều kiện. Biên tập → Thanh lọc → Xem trước thanh lọc để xem/sửa/gộp/xóa dòng. Với câu trùng đã xác nhận, chọn **Giữ câu sau ở mốc đầu**.
+Kho mặc định gồm 860 quy tắc nền và 355 mã bổ sung, tổng cộng 1.215. Trong bộ nền có 42 quy tắc được phép tự sửa khi đủ điều kiện. Các quy tắc khác có thể chỉ gợi ý hoặc cảnh báo. Biên tập → Thanh lọc → Xem trước thanh lọc để xem/sửa/gộp/xóa dòng. Với câu trùng đã xác nhận, chọn **Giữ câu sau ở mốc đầu**.
 
 | Chế độ | Hành vi |
 | --- | --- |
 | An toàn | Chuẩn hóa Unicode, cảnh báo và loại dòng trống thật |
-| Cân bằng | Sửa lỗi đủ điều kiện, gộp OCR liên tục trùng chính xác, cảnh báo trường hợp rủi ro |
+| Cân bằng | Sửa theo cụm, lọc nhiễu và xét gộp cùng vai trong 5 giây khi đủ điều kiện, giữ mốc đầu |
 | Chuyên sâu | Cân bằng + AI cục bộ rà soát đoạn nghi vấn |
 
 Cài đặt → Thanh lọc V2 → Cập nhật dữ liệu Thanh lọc: nhập Excel, hoặc TXT dạng `chữ sai = chữ đúng`; học từ cặp transcript gốc và đã sửa. Duyệt mẫu mới làm gợi ý; chỉ bật tự động khi có ít nhất hai nguồn dự án độc lập và không xung đột từ bảo vệ. Có backup, tên riêng và snapshot quy tắc theo job. Không tự thực thi regex do người dùng nhập, xóa câu có nghĩa hay cắt thoại chỉ vì dài. Phần OCR → TXT chỉ chạy Python; các workflow có AI cần model kiểm tra đã cài.
@@ -258,3 +266,7 @@ Create Project → Book Reading; nhập TXT hoặc dán văn bản. Lọc văn b
 | `releases/` | Checksum và file cũ cần cho quy trình build |
 
 Chỉ tạo Full Setup mới khi chuẩn bị phát hành. Sau khi build, smoke-test trên Windows 10/11 rồi tạo tag/release và tải bộ cài lên **GitHub Releases → Assets** (không thêm phân vùng .7z hay EXE lớn vào Git history). Có thể dùng 7-Zip chia file bằng `7z a -t7z -mx=0 -v400m <tên>.7z <Full_Setup.exe>`; tạo SHA-256 cho cả EXE và ba phần. Các README lịch sử đã được gộp tại đây; có thể xem lại phiên bản trước trong Git history. Giữ AGENTS.md, skill nhúng và tài liệu/giấy phép model vì chúng phục vụ phát triển hoặc chạy ứng dụng.
+
+## Bảo toàn tính năng
+
+Xem [kế hoạch](docs/RECOVERY_PLAN.md), [danh mục](docs/FEATURE_INVENTORY.md), [kiểm thử](docs/TEST_MATRIX.md) và [lỗi đã biết](docs/REGRESSION_REPORT.md) trước khi sửa mã.

@@ -1,0 +1,46 @@
+# Ma trận xác minh
+
+| Chức năng | Yêu cầu | Phép thử hoặc thao tác thủ công | Bằng chứng trong đợt audit |
+|---|---|---|---|
+| FEAT-001 | REQ-001 | Mở MP4 rồi tua đến 90 s và so hình với thời gian | TEST NOT RUN · thủ công |
+| FEAT-002 | REQ-002 | Lưu vùng, mở lại rồi kiểm tra không có chữ ngoài vùng | TEST NOT RUN · thủ công |
+| FEAT-003 | REQ-003 | Thử hai dòng Việt và Anh rồi kiểm tra khi dòng trên đổi riêng | TEST NOT RUN · thủ công |
+| FEAT-004 | REQ-004 | tests/test_restore314.py và đối chiếu tập 12, 13 | Bộ lọc và mốc |
+| FEAT-005 | REQ-005 | tests/test_cleaning302.py với hai nguồn, khôi phục và thử quy tắc xung đột | Luật, backup |
+| FEAT-006 | REQ-006 | Sắp theo OCR, sửa hai hàng rồi bỏ chọn một hàng, lưu và mở lại | TEST NOT RUN · thủ công |
+| FEAT-007 | REQ-007 | Nhập và xuất lại SRT, so mốc, ID và mã BO | SRT |
+| FEAT-008 | REQ-008 | tests/test_release310.py và test_release311.py, hủy khi chọn sai tập | Parser, offset |
+| FEAT-009 | REQ-009 | Ngắt giữa lô và tiếp tục, so ID, kiểm tra guard_ai | TEST NOT RUN · thủ công |
+| FEAT-010 | REQ-010 | Dịch offline 3 dòng, so hai model, phục hồi bản gốc | Tuyến dịch giả lập |
+| FEAT-011 | REQ-011 | tests/test_release305.py, kiểm tra lại sau mở app bằng khóa giả | Mock |
+| FEAT-012 | REQ-012 | Đổi giọng A sang B rồi trở lại A, xác minh cache và xác nhận chi phí | TEST NOT RUN · thủ công |
+| FEAT-013 | REQ-013 | tests/test_release312.py và test_release313.py rồi thử nghe offline | Mock |
+| FEAT-014 | REQ-014 | Đặt 1.35× với câu dài, kiểm tra không mất cuối câu | TEST NOT RUN · thủ công |
+| FEAT-015 | REQ-015 | Thử có và không có Inst HQ 3, kiểm tra thông báo và âm lượng | TEST NOT RUN · thủ công |
+| FEAT-016 | REQ-016 | Thử 0, 30, 100%, so thời lượng và stream video rồi đổi chế độ | TEST NOT RUN · thủ công |
+| FEAT-017 | REQ-017 | Thử MP3 khác số hàng và từ chối, xác nhận không ghi đè | TEST NOT RUN · thủ công |
+| FEAT-018 | REQ-018 | Di chuyển thư mục khi dừng ở 40%, kiểm tra mốc đã lưu | TEST NOT RUN · thủ công |
+| FEAT-019 | REQ-019 | Dừng, đóng app, đổi giọng, chọn lại và tiếp tục | TEST NOT RUN · thủ công |
+| FEAT-020 | REQ-020 | tests/test_queue303_store.py và test_queue304.py, thử hai cửa sổ | SQLite |
+| FEAT-021 | REQ-021 | Kiểm tra mode mp4, translate310, dub310 với và không có TXT | Tuyến xử lý |
+| FEAT-022 | REQ-022 | Lưu đa khung, trộn 30%, mở lại và so job thực tế | TEST NOT RUN · thủ công |
+| FEAT-023 | REQ-023 | Tạo dự án TXT và nhập tay, dừng giữa câu rồi mở lại | Chia câu |
+| FEAT-024 | REQ-024 | Thử AI, từ mới và câu hỗn hợp, xuất TXT rồi khôi phục | TEST NOT RUN · thủ công |
+| FEAT-025 | REQ-025 | Ghép hai clip lệch FPS, kiểm tra kết quả bằng FFprobe | TEST NOT RUN · thủ công |
+| FEAT-026 | REQ-026 | Thử RAM khả dụng thấp và đối chiếu trước sau khi áp dụng | TEST NOT RUN · thủ công |
+| FEAT-027 | REQ-027 | Thử trong thư mục tạm, so hash input và cache chưa xong | TEST NOT RUN · thủ công |
+| FEAT-028 | REQ-028 | Cuộn qua combobox và số, đổi ngôn ngữ và mở lại | TEST NOT RUN · thủ công |
+| FEAT-029 | REQ-029 | Kiểm tra model đang có, đường dẫn thiếu và hủy tải | TEST NOT RUN · thủ công |
+| FEAT-030 | REQ-030 | Dựng và chạy test mô phỏng, sau đó thử máy Windows sạch | Mô phỏng updater |
+| FEAT-031 | REQ-031 | Kiểm tra không có nút upload hoặc job tự tải | TEST NOT RUN · thủ công |
+| FEAT-032 | REQ-032 | Mở DB thử của phiên bản trước, xác nhận không mất bản ghi | TEST NOT RUN · thủ công |
+| FEAT-033 | REQ-033 | Kiểm tra năm dòng đầu tập 13 và đối chứng mã sản phẩm, phần trăm | 3.1.5 đạt 5 trên 5, chờ UI |
+| FEAT-034 | REQ-034 | Kiểm tra phạm vi nhập trong README, không tự động tải URL | TEST NOT RUN · thủ công |
+
+## Kết quả 3.1.5
+
+Linux, Python 3.12. Chạy `python scripts/check_features.py` để biên dịch và chạy 55 unittest cùng 22 pytest, 0 lỗi. Một kiểm thử Qt bị loại có chủ đích. Kiểm thử phương thức bằng đối tượng giả bao gồm lọc theo cờ, bỏ chọn nhóm và trả bảng gốc khi hoàn tác.
+
+Dùng `python packaging/delta315/build.py BASE_ZIP UPDATE_EXE` và `python packaging/delta315/test.py BASE_ZIP UPDATE_EXE` với ZIP nguồn 3.1.4. Đạt 8 mô phỏng normal, partial, wrong, custom, BUSY, CANCEL, FAIL, REG. Không coi đây là thử trên Windows.
+
+TEST NOT RUN · GUI Qt thực, Full Setup NSIS, Windows 10/11, dịch vụ có phí, phim nhiều giờ và phát giọng thật. Trước khi phát hành, trên bản sao 3.1.4 hãy thử cập nhật, mở lượt cũ, lọc transcript mới, xem riêng cờ, bỏ chọn, lưu, hoàn tác, lưu lại, mở lại và so từng ID, vai, mốc, văn bản với bản gốc. Thử lại bằng hai ngôn ngữ UI.

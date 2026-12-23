@@ -355,7 +355,7 @@ def restore(ds,cfg,merge,noise,job):
             out.append(d)
             continue
         t=r['text']
-        locked=bool(r.get('anchor') or r.get('bo_locked') or c.FOREIGN.search(t) or c.match_protected(t,protected))
+        locked=bool(d.get('review315') or r.get('anchor') or r.get('bo_locked') or c.FOREIGN.search(t) or c.match_protected(t,protected))
         d['locked314']=locked
         if locked:
             out.append(d)
