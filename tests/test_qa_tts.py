@@ -66,11 +66,17 @@ def test_bad_audio_is_reported_and_never_cached(monkeypatch, tmp_path, backend, 
 def test_retry_after_a_failure_only_makes_the_missing_lines(monkeypatch, tmp_path, backend):
     calls = []
 
-    def fail_second(n, path):
-        (crash if n == 2 else good)(n, path)
-
-    monkeypatch.setattr(vm, ENGINES[backend], engine(fail_second, calls))
     tasks = tasks_for(tmp_path, backend)
+
+    # Piper speaks lines in parallel, so choose the failing line by its text, not by call order.
+    class FailsSecondLine(engine(good, calls)):
+        def speak(self, text, opts, path):
+            if text == tasks[1][1]:
+                calls.append(text)
+                crash(len(calls), path)
+            super().speak(text, opts, path)
+
+    monkeypatch.setattr(vm, ENGINES[backend], FailsSecondLine)
     with pytest.raises(ValueError):
         vm.generate(tasks, {}, Job(), stats(), 1000)
     assert valid(tasks[0][0])
