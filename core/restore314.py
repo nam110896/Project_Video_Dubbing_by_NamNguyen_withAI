@@ -348,6 +348,11 @@ def restore(ds,cfg,merge,noise,job):
     protected=cfg['protect']
     palace=sum(bool(re.search(r'(?i)nhâm thị|miêu miêu|ngọc diệp',r['text'])) for r in rows)>=3
     out=[]
+    group3110=cfg.get('pairs317') and cfg.get('group3110')
+    marks={}
+    if group3110:
+        from . import duplicates3110 as dup
+        marks=dup.recurring(rows) if noise else {}
     for i,d in enumerate(ds):
         if job and i%100==0:job.check()
         r=d['best']
@@ -364,6 +369,10 @@ def restore(ds,cfg,merge,noise,job):
                       re.search(r'(?i)\b\d+[a-z]\b',t)):
             d['flags'].append('OCR • Kiểm tra số lẫn chữ')
         reason=noise_reason(t,exact,aggressive,vi) if noise else ''
+        if marks.get(i)=='ad':
+            reason=reason or 'Quảng cáo lặp ở nhiều cảnh'
+        elif i in marks:
+            d['flags'].append(dup.REPEATED if marks[i]=='title' else dup.ADVERT)
         candidate=prepared[i]['text']
         if noise and '\n' not in t and t not in ('…','...'):
             from .noise import strip_noise
@@ -405,7 +414,7 @@ def restore(ds,cfg,merge,noise,job):
                 r=dict(r,text=new)
                 d.update(best=r,apply=True,proposed=new,suggestion='')
         prev=out[-1] if out else None
-        if merge and prev and prev['best'] and not prev.get('locked314'):
+        if merge and not group3110 and prev and prev['best'] and not prev.get('locked314'):
             a=prev['best']
             if (similar(a,r,ranked) and
                     (prev['first314'] is a or similar(prev['first314'],r,ranked))):
@@ -421,7 +430,9 @@ def restore(ds,cfg,merge,noise,job):
                 continue
         d['first314']=r
         out.append(d)
-    if merge and cfg.get("pairs317"):
+    if merge and group3110:
+        out=dup.consolidate(out, ranked, job, similar)
+    elif merge and cfg.get("pairs317"):
         from .duplicates317 import consolidate
         out=consolidate(out, ranked, job)
     for d in out:

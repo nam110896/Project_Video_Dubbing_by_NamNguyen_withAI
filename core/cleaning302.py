@@ -160,7 +160,7 @@ def snapshot314(mode="balanced", names="", root=ROOT):
         path=user_filters.DIRECTORY/name
         text=user_filters.load(path) if path.exists() else user_filters.DEFAULTS[i]
         lists.append([line.strip().casefold() if i else line.strip() for line in text.splitlines() if line.strip()])
-    return dict(cfg,pack=enriched(cfg['pack']),revision314=True,review315=True,preverify316=True,pairs317=True,filters314=lists)
+    return dict(cfg,pack=enriched(cfg['pack']),revision314=True,review315=True,preverify316=True,pairs317=True,group3110=True,filters314=lists)
 
 
 def policy(m):
@@ -356,7 +356,8 @@ def analyze(rows, cfg, *, merge=True, noise=True, job=None, continuous_ocr=False
             else:continue
             b["flags"].append(f"{code} • Tương tự câu trước {stamp(x['start'])}; kiểm tra cùng lượt nói")
     if merge and cfg.get("pairs317"):
-        from .duplicates317 import flag_pairs
+        if cfg.get("group3110"):from .duplicates3110 import flag_pairs
+        else:from .duplicates317 import flag_pairs
         flag_pairs(decisions)
     return decisions
 
@@ -368,6 +369,11 @@ def result(decisions):
 def focus(decisions):
     return {i for i,d in enumerate(d for d in decisions if d["best"] is not None)
             if any(not f.startswith("P018") for f in d["flags"])}
+
+
+def doubtful(d):
+    """Review marks that ask for a decision, unlike speed or confidence hints."""
+    return any(f.startswith("OCR-") for f in d["flags"])
 
 
 def report(root,stage,decisions,cfg):
@@ -383,7 +389,8 @@ def report(root,stage,decisions,cfg):
         if d["flags"] or d["apply"]:
             r=d["group"][0]; b=d["best"]
             records.append(dict(id=r.get("id"),start=r["start"],end=r["end"],before=r["text"],after=b["text"] if b else None,
-                                members=[dict(id=x.get("id"),start=x["start"],end=x["end"],text=x["text"]) for x in d["group"]],rules=d["codes"],review=d["flags"],suggestion=d["suggestion"]))
+                                members=[dict(id=x.get("id"),start=x["start"],end=x["end"],text=x["text"]) for x in d["group"]],rules=d["codes"],review=d["flags"],suggestion=d["suggestion"],
+                                **({"similarity":round(d["score3110"],4)} if "score3110" in d else {})))
     data=dict(stage=stage,version=key,total=sum(len(d["group"]) for d in decisions),changed=sum(d["apply"] for d in decisions),flagged=sum(bool(d["flags"]) for d in decisions),records=records)
     atomic(folder/(stage+"-report.json"),json.dumps(data,ensure_ascii=False,indent=2))
     atomic(folder/(stage+"-review.txt"),"\n".join(f"{r['id'] or '-'} | {stamp(r['start'])} | {r['before']} → {r['after'] or '[rỗng]'} | {'; '.join(r['rules']+r['review'])} | {r['suggestion']}" for r in records))

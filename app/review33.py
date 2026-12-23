@@ -15,7 +15,9 @@ class Details(QDialog):
         self.cleaning=cleaning
         self.cleaning_cfg=cleaning_cfg
         self.proposed={id(d["group"][0]):d.get("proposed") for d in cleaning or []}
-        self.reasons={id(d["group"][0]):" | ".join(d["codes"]+d["flags"]+[d["suggestion"]]) for d in cleaning or []}
+        from core.cleaning302 import doubtful
+        self.doubt3110={id(d["group"][0]) for d in cleaning or [] if doubtful(d)}
+        self.reasons={id(d["group"][0]):self.reason(d) for d in cleaning or []}
         self.setWindowTitle("Rà Soát OCR" if self.yellow else "Xem trước thanh lọc")
         self.resize(1070, 620)
         threshold = editor.m.ocr.conf.value()
@@ -33,7 +35,7 @@ class Details(QDialog):
         box.addWidget(label("Ctrl / Shift để chọn nhiều dòng. Nhấp đúp vào lời thoại để sửa. Bỏ dấu chọn ở cột Áp dụng để giữ bản gốc."))
         t = self.table = QTableWidget(0,8 if cleaning is not None else 7)
         t.setHorizontalHeaderLabels(["Áp dụng","STT","Bắt đầu","Vai","OCR","Bản gốc","Lời thoại sau sửa"])
-        if cleaning is not None:t.setHorizontalHeaderItem(7,QTableWidgetItem("Quy tắc / Cần duyệt"))
+        if cleaning is not None:t.setHorizontalHeaderItem(7,QTableWidgetItem("Điểm giống / Thời gian / Lý do"))
         t.setSelectionBehavior(QAbstractItemView.SelectRows)
         t.setSelectionMode(QAbstractItemView.ExtendedSelection)
         t.verticalHeader().hide()
@@ -57,9 +59,27 @@ class Details(QDialog):
         row(box,btn("Gộp đã chọn",lambda:self.change("merge")),
             btn("Xóa đã chọn",lambda:self.change("delete")),
             btn("Duyệt chọn",lambda:self.change("approve")),
+            btn("Tích / bỏ tích",self.flip),
             btn("Đặt lại",self.reset),btn("Hủy",self.reject),
             btn("Lưu và áp dụng",self.finish,True))
         self.reset()
+
+    @staticmethod
+    def reason(d):
+        """Similarity, resulting time span, then every rule and review mark."""
+        parts=[f'Giống {int(d["score3110"]*100+1e-9)}%'] if "score3110" in d else []
+        if d["best"]:parts.append(stamp(d["best"]["start"])+" → "+stamp(d["best"]["end"]))
+        return " | ".join(parts+d["codes"]+d["flags"]+([d["suggestion"]] if d["suggestion"] else []))
+
+    def flip(self):
+        """Tick or untick every selected proposal at once."""
+        cells=[self.table.item(x.row(),0) for x in self.table.selectionModel().selectedRows()
+               if self.work[self.indices[x.row()]][3]]
+        if not cells:
+            self.note.setText("Chọn các dòng có đề xuất trước.")
+            return
+        state=Qt.Unchecked if all(c.checkState()==Qt.Checked for c in cells) else Qt.Checked
+        for c in cells:c.setCheckState(state)
 
     def reset(self):
         self.work = self.entries.copy()
@@ -79,6 +99,8 @@ class Details(QDialog):
             r = group[0]
             action = ("Xóa" if not best else "Gộp" if len(group)>1 else
                       "Đã duyệt" if best["status"]=="approved" else "Sửa") if changed else "Giữ"
+            if best and best["status"]!="approved" and id(r) in self.doubt3110:
+                action = action+" • cần duyệt" if changed else "Cần duyệt"
             for k,v in enumerate((action,", ".join(str(self.positions317.get(id(x), i+1)) for x in group),
                                   stamp(r["start"]),r["speaker"],f'{r["confidence"]:.0%}',
                                   " / ".join(x["text"] for x in group),best["text"] if best else "")):
@@ -203,11 +225,7 @@ class Details(QDialog):
                 validate(rows,m.require()["duration"])
             elif not m.ask("Xóa toàn bộ lời thoại?"):
                 return
-            self.editor.fill(rows)
-            self.editor.snapshot = self.original
-            self.editor.undo_button.setEnabled(True)
-            if not m.workspace.flush(True):
-                self.editor.fill(self.original)
+            if not self.editor.save_rows3110(rows, self.original):
                 self.note.setText(m.status.text())
                 return
             if self.cleaning is not None:

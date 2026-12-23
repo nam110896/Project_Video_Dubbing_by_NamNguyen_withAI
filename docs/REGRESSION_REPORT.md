@@ -87,3 +87,33 @@ Chưa kiểm tra trên Windows và với model thật.
 ## Phase 5 (23/12/2026)
 
 So với 536782d: xem PHASE5_BASELINE.md. Không có lỗi test mới do nhánh. Chưa thử Windows và model thật.
+
+## 3.1.10 (23/12/2026) · nền d9d97ca, gồm các commit 3.1.9
+
+| Lỗi tái hiện trên nền | Nguyên nhân | Test ngăn tái diễn |
+|---|---|---|
+| Câu trùng lọt khi có nhiễu xen giữa; nhóm năm bản đọc bị tách đôi | restore314 chỉ so với dòng liền trước, kể cả dòng đã bỏ; consolidate dừng ở dòng rỗng. ID khuyết không phải nguyên nhân | test_cleaning3110: test_b_five_readings, test_noise_between_and_clipped_readings |
+| Dòng vừa thay biến mất khỏi bảng | Ô lọc nhanh ẩn dòng, dữ liệu vẫn còn | test_replace3110: test_hidden_edit_is_announced |
+| Thay bằng ô trống xóa chữ trong câu | Chỉ kiểm tra khi cả câu trống | test_blank_replacement_never_deletes |
+| Lưu lỗi làm mất lịch sử hoàn tác | fill() xóa lịch sử trước khi lưu | test_failed_save_restores_everything |
+
+Không tái hiện được việc mất dòng khi lưu hoặc mở lại (test_only_the_match_changes_and_survives_reopen, test_305_lines_with_roles).
+
+So sánh trên mẫu tổng hợp có đáp án (python scripts/compare_cleaning.py), không có viet_rank.json:
+
+| Chỉ số | Trước | Sau |
+|---|---|---|
+| Số dòng đầu vào | 740 | 740 |
+| Số dòng nhiễu bỏ | 92 | 92 |
+| Nhóm trùng | 37 | 149 |
+| Dòng được gộp vào dòng khác | 49 | 235 |
+| Dòng cần duyệt | 336 | 13 |
+| Số câu còn lại (đúng phải có 413) | 599 | 413 |
+| Câu đúng cả lời lẫn mốc | 281 | 413 |
+| Gộp nhầm hai câu khác nhau | 0 | 0 |
+| Thời gian chạy (giây) | 0,49 | 0,41 |
+
+Mẫu này do kiểm thử tự sinh, lỗi OCR đơn giản hơn phim thật, nên không suy ra tỷ lệ trên phim thật. Model viet_rank.json không có trong Git; nhánh có model được thử bằng bản thay thế nhỏ.
+sentencepiece 0.2.0 và 0.2.1 cho kết quả tách và ghép chữ giống nhau trên một model tự huấn luyện; chưa thử với model NMT thật.
+Toàn bộ tệp test so với nền: không có lỗi mới. Chưa chạy trên Windows.
+Quay lui: chép app, core, tts trong backup_before_3.1.10 đè lên _internal, hoặc revert PR.

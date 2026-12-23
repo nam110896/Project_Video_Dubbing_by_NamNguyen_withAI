@@ -470,7 +470,7 @@ TEXT.update({
     "Gộp đã chọn": "Merge selected",
     "Xóa đã chọn": "Delete selected",
     "Đặt lại": "Reset",
-    "Hủy": "Reset",
+    "Hủy": "Cancel",
     "Lưu và áp dụng": "Save and apply",
     "Áp dụng và tạo MP4": "Apply and create MP4",
     "Chọn tốc độ trong giới hạn tối thiểu và tối đa 1,35×.": "Choose a speed within the limits, up to 1.35×.",

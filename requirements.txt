@@ -17,5 +17,5 @@ edge-tts==7.4.2
 
 # Offline NMT
 ctranslate2==4.6.0
-sentencepiece==0.2.0
+sentencepiece==0.2.1
 PyYAML==6.0.2

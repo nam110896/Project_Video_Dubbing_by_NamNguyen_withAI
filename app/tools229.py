@@ -335,13 +335,14 @@ def install(m):
     m.tabs.currentChanged.connect(nav.setCurrentIndex)
     header = m.centralWidget().layout().itemAt(0).layout()
     header.insertWidget(1, nav)
-    header.itemAt(0).widget().setText("Video Dubber Pro   •   3.1.8")
+    header.itemAt(0).widget().setText("Video Dubber Pro   •   3.1.10")
     header.setStretch(0, 3)
     header.setStretch(1, 2)
     for i in (2, 3, 4):
         header.setStretch(i, 1)
     m.setStyleSheet("""
- QMainWindow,QScrollArea,QTabWidget::pane {background:#101924;border:0}
+ QMainWindow,QDialog,QScrollArea,QTabWidget::pane {background:#101924;border:0}
+ QMenu {background:#172838;color:#e2edf7} QMenu::item:selected {background:#08796e}
  QWidget {color:#e2edf7;font-size:13px}
  QScrollArea > QWidget > QWidget,QGroupBox {background:#162231}
  QGroupBox {border:1px solid #354962;border-radius:9px;margin-top:14px;padding:13px 6px 6px}
@@ -353,7 +354,7 @@ def install(m):
  QPushButton#primary {background:#086960;border-color:#299d90;color:white;font-weight:600}
  QPushButton#primary:hover {background:#098177}
  QPushButton#wipe {color:#ffc7be;background:#49272f;border-color:#98515b}
- QPushButton:disabled {color:#899bad;background:#1c2938}
+ QPushButton:disabled,QPushButton#primary:disabled {color:#899bad;background:#1c2938;border-color:#405572}
  QLineEdit:focus,QComboBox:focus,QPushButton:focus {border:1px solid #5cd4c6}
  QTabBar::tab {background:#152538;color:#aec1d4;padding:10px 12px;border-bottom:3px solid transparent}
  QTabBar::tab:selected {color:#a2fff1;background:#1a3844;border-bottom:3px solid #4bd7c0}

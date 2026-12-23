@@ -132,7 +132,8 @@ class Editor(Page):
         t.itemChanged.connect(self.changed)
         t.itemSelectionChanged.connect(self.selection_changed)
         self.total317 = label("0 / 0")
-        row(self.box, label("Đang hiện / Tổng số dòng"), self.total317)
+        row(self.box, label("Đang hiện / Tổng số dòng"), self.total317, self.filter_note, self.clear_filter)
+        row(self.box, self.edited_note, self.edited_button)
         self.box.addWidget(t, 1)
         row(
             self.box,
@@ -437,6 +438,7 @@ class Editor(Page):
         )
         self.history = []
         self.snapshot = None
+        self.edited_ids = []
         self.undo_button.setEnabled(False)
         t = self.table
         t.blockSignals(True)
@@ -484,6 +486,33 @@ class Editor(Page):
         if self.order35:
             from .editor35 import sort_view
             sort_view(self,self.order35[0],True)
+
+    def save_rows3110(self, rows, before, stack=None, edited=()):
+        """Replace the table and save it, or put table, undo steps and notes back.
+
+        before is what Undo returns to; stack holds the undo steps older than it.
+        edited lists the IDs to point out when a filter hides them afterwards.
+        """
+        from .editor35 import show_filter
+        shown = self.rows()
+        state = (self.history, self.snapshot, self.undo_button.isEnabled(), self.receipt.text())
+        if stack is None:
+            stack = self.history + ([self.snapshot] if self.snapshot else [])
+        bar = self.table.verticalScrollBar()
+        place = bar.value()
+        self.fill(rows)
+        self.history, self.snapshot = stack[-9:], before
+        self.undo_button.setEnabled(bool(before))
+        self.edited_ids = list(edited)
+        saved = self.m.workspace.flush(True)
+        if not saved:
+            self.fill(shown)
+            self.history, self.snapshot = state[:2]
+            self.undo_button.setEnabled(state[2])
+            self.receipt.setText(state[3])
+        show_filter(self)
+        bar.setValue(place)
+        return bool(saved)
 
     def rows(self):
         t = self.table
@@ -553,6 +582,8 @@ class Editor(Page):
         total = self.table.rowCount()
         shown = sum(not self.table.isRowHidden(i) for i in range(total))
         self.total317.setText(f"{shown} / {total}")
+        from .editor35 import show_filter
+        show_filter(self)
 
     def replace(self):
         from .editor35 import open_replace
@@ -579,13 +610,14 @@ class Editor(Page):
         self.fill(sorted(rows, key=lambda r: r["start"]))
 
     def modify(self, mode):
+        from .editor35 import reordered
         rows = self.rows()
         i = self.index()
         previous = rows.copy()
         ids = sorted(self.selected()) or [i]
         if mode == "merge":
             if len(ids) == 1:
-                if self.order35 or self.find.text() or self.limit35.currentIndex():
+                if reordered(self) or self.find.text() or self.limit35.currentIndex():
                     raise ValueError("Khi sắp xếp hoặc lọc, hãy chọn rõ các dòng liên tiếp cần gộp.")
                 ids.append(i + 1)
             if ids != list(range(ids[0], ids[-1] + 1)) or ids[-1] >= len(rows):
