@@ -1,0 +1,6 @@
+# Quality tools only. The app itself installs from requirements.txt.
+pytest>=8
+pytest-timeout==2.4.0
+ruff==0.17.8
+mypy==2.5.0
+pip-audit==2.10.1

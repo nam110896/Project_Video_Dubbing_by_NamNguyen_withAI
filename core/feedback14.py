@@ -22,6 +22,9 @@ def reason(e):
         return "Không đủ bộ nhớ RAM."
     if getattr(e, "errno", None) == errno.ENOSPC or getattr(e, "winerror", None) == 112:
         return "Ổ đĩa đã đầy. Hãy giải phóng dung lượng rồi thử lại."
+    if isinstance(e, ImportError):
+        name = clean(getattr(e, "name", "") or e)
+        return f"Thiếu thành phần của ứng dụng ({name}). Cài lại bản đầy đủ (Full Setup)."
     for cls, title in [
         (PermissionError, "Không có quyền truy cập hoặc tệp đang được sử dụng"),
         (FileNotFoundError, "Không tìm thấy tệp hoặc thư mục"),
@@ -36,6 +39,16 @@ def reason(e):
     if not text:
         return f"{type(e).__name__} • Không có mô tả chi tiết."
     return text if isinstance(e, ValueError) else f"{type(e).__name__} • {text}"
+
+
+def where(tb, limit=6):
+    """Code locations only (file:line), so logs never carry text, paths or keys."""
+    spots = []
+    while tb:
+        code = tb.tb_frame.f_code
+        spots.append(f"{code.co_filename.replace(chr(92), '/').rsplit('/', 1)[-1]}:{tb.tb_lineno}")
+        tb = tb.tb_next
+    return " > ".join(spots[-limit:])
 
 
 def report(error, step, percent, elapsed, pending):

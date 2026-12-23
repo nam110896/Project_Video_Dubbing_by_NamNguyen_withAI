@@ -154,6 +154,9 @@ def test_transcript_to_mp3_to_mp4(ui, clip, tmp_path, quick, monkeypatch):
     e.mode.setCurrentIndex(e.mode.findData("mp4"))
     from app.dashboard30 import QFileDialog
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a: ("", ""))
+    from app import import310
+    # 3.1.8 asks for the transcript format first; cancel that dialog.
+    monkeypatch.setattr(import310, "choose", lambda *a: None)
     assert e.audio301.isHidden() and e.pick301.isHidden()
     e.submit(False)
     assert not ui[1].db.all() and e.tabs.currentIndex() == 2

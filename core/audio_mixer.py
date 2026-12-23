@@ -2,7 +2,7 @@ import soundfile as sf, numpy as np
 from .audio_sync import timeline
 
 
-def envelope(rows, offset, duration, opt, path, job):
+def envelope(rows, offset, duration, opt, path, job, channels=2):
     # Smooth transitions around the union of all active dialogue intervals.
     spans = []
     for a, b in sorted((r["start"] - offset, r["end"] - offset) for r in rows):
@@ -19,13 +19,13 @@ def envelope(rows, offset, duration, opt, path, job):
     levels = np.asarray(levels)
     frames = round(duration * sr)
     with sf.SoundFile(
-        str(path), "w", samplerate=sr, channels=2, subtype="FLOAT", format="RF64"
+        str(path), "w", samplerate=sr, channels=channels, subtype="FLOAT", format="RF64"
     ) as stream:
         for pos in range(0, frames, 65536):
             job.check()
             x = np.arange(pos, min(pos + 65536, frames)) / sr
             y = np.interp(x, times, levels)
-            stream.write(np.column_stack((y, y)))
+            stream.write(np.column_stack((y,) * channels))
 
 
 def resolve_mix(opt, job):
@@ -93,9 +93,9 @@ def mix(video, rows, paths, opt, folder, dest, job, offset=0, preview=False, mp4
             cmd += ["-i", video["path"]] if shared else original
             if opt["dialog"] != opt["music"]:
                 gainfile = folder / "gain.wav"
-                envelope(rows, offset, duration, opt, gainfile, job)
+                envelope(rows, offset, duration, opt, gainfile, job, channels=1)
                 cmd += ["-i", gainfile]
-                graph += f"[1:a:0]aformat=channel_layouts=stereo,aresample=44100,volume={opt['original']}[src];[src][2:a]amultiply[a];"
+                graph += f"[1:a:0]aformat=channel_layouts=stereo,aresample=44100,volume={opt['original']}[src];[2:a]pan=stereo|c0=c0|c1=c0[gain];[src][gain]amultiply[a];"
             else:
                 graph += f"[1:a:0]volume={opt['original'] * opt['music']}[a];"
             graph += "[vo][a]amix=inputs=2:duration=first:normalize=0[m];"

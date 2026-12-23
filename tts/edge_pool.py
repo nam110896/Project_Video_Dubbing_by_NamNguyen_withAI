@@ -4,7 +4,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from core.video_reader import Job, Cancelled
 from .multi import Edge, EdgeError
-from .tts_cache import valid
+from .tts_cache import valid, spoken
 from core.feedback14 import reason
 
 
@@ -58,7 +58,7 @@ def run(tasks, job, stats, allowed, retry_keys, secret=None):
             engine = local.engine
         child.check()
         engine.speak(text, opts, tmp)
-        if not valid(tmp):
+        if not spoken(tmp, text):
             raise EdgeError("Không có âm thanh.", isolated=True)
 
     pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="tts")

@@ -33,7 +33,7 @@ def test_restart(tmp_path, monkeypatch, opt, compact):
     j=Job()
     j.project_root=root
     out=run(j)
-    assert j.mix_hits==1
+    assert j.mix_hits in (1,2)  # segments in flight at Cancel may also be saved
     assert probe(out,j)["duration"]==pytest.approx(7,abs=.05)
     def decode(p):
         return np.frombuffer(subprocess.check_output(["ffmpeg","-v","error","-i",str(p),

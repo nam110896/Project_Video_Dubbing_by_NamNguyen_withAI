@@ -20,6 +20,15 @@ def valid(p):
         return False
 
 
+def spoken(p, text):
+    """valid() plus: text with letters or digits must not come back as pure silence."""
+    if not valid(p):
+        return False
+    if not any(c.isalnum() for c in text):
+        return True
+    return any(block.any() for block in sf.blocks(str(p), blocksize=65536))
+
+
 def plan(rows, cfg, folder=DATA / "voices", *, job=None):
     folder.mkdir(parents=True, exist_ok=True)
     tasks = []

@@ -85,7 +85,7 @@ def english_cfg(settings):
 
 def generate_ordered(tasks,secret,job,stats,allowed,retry):
     from tts.voice_manager import generate
-    from tts.tts_cache import valid
+    from tts.tts_cache import valid, spoken
     from config.settings import DATA
     import wave,uuid
     groups={}
@@ -114,7 +114,7 @@ def generate_ordered(tasks,secret,job,stats,allowed,retry):
                             with wave.open(str(tmp),'wb') as f:
                                 engine.synthesize_wav(text,f,syn_config=SynthesisConfig(length_scale=1/opts['rate']))
                             job.check()
-                            if not valid(tmp):raise ValueError('Piper English: WAV lỗi')
+                            if not spoken(tmp,text):raise ValueError('Piper English: WAV lỗi')
                             tmp.replace(path);stats['generated']+=len(text)
                             if getattr(job,"created",None):job.created(path)
                         finally:tmp.unlink(missing_ok=True)

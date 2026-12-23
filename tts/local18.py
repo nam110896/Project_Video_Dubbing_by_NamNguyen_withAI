@@ -6,7 +6,7 @@ import os
 from core import performance18 as perf
 from core.video_reader import Cancelled
 from core.feedback14 import reason
-from .tts_cache import valid
+from .tts_cache import valid, spoken
 
 
 def run(tasks, job, stats, allowed, retry_keys):
@@ -48,7 +48,7 @@ def run(tasks, job, stats, allowed, retry_keys):
         tmp=p.with_name(uuid.uuid4().hex+".wav")
         try:
             local.engine.speak(text,opts,tmp)
-            if not valid(tmp):
+            if not spoken(tmp, text):
                 raise ValueError("Không có âm thanh")
             # Commit a complete WAV even if pause arrived during synthesis.
             tmp.replace(p)

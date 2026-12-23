@@ -6,6 +6,7 @@ import tempfile
 
 import soundfile as sf
 from config.settings import DATA, digest, free
+from . import pool
 from .local229 import remember
 from .portable16 import checksum, STATE
 from .subtitle_manager import atomic
@@ -73,6 +74,21 @@ def encode(video, voice, rate, start, frames, pre, tmp, job, lo, hi, original_pc
     return packets(tmp.read_bytes(), 1 + pre, frames)
 
 
+def load(block):
+    """Return the checked packets of a saved segment, or None when it must be encoded."""
+    dest = block["dest"]
+    stamp = dest.with_suffix(".sha256")
+    try:
+        if (not dest.is_symlink() and not stamp.is_symlink()
+                and dest.stat().st_size <= block["count"]*1600 and stamp.stat().st_size == 64):
+            data = dest.read_bytes()
+            if hashlib.sha256(data).hexdigest() == stamp.read_text("ascii"):
+                return packets(data, 0, block["count"])
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def cached_mix(video, voice, opt, work, job):
     project = getattr(job, "project_root", None)
     base = Path(project) / STATE if project else DATA
@@ -89,51 +105,86 @@ def cached_mix(video, voice, opt, work, job):
     original_pct = original_percent(opt)
     source = checksum(Path(video["path"]), job) if video["audio"] and original_pct else "silent"
     track = checksum(Path(voice), job) if opt.get("track") else None
-    joined = work / "mixed.aac"
+    span = .84 - initial
+    blocks = []
+    covered = 0
     job.mix_hits = 0
+    for i, frame in enumerate(range(0, total, step), 1):
+        job.check()
+        count = min(step, total-frame)
+        pre = min(frame, math.ceil(rate / FRAME))
+        start = (frame-pre)*FRAME
+        length = (pre+count+4)*FRAME
+        audio = track or window_key(voice, start, length, rate, job)
+        # Preserve old 50% checkpoints; other levels must never reuse a
+        # checkpoint mixed at a different volume.
+        identity = ["mix24-v1", source, audio, rate, frame, count, pre]
+        if original_pct != DEFAULT_ORIGINAL_PCT:
+            identity.append(original_pct)
+        key = digest(identity)
+        block = dict(i=i, frame=frame, count=count, pre=pre, start=start,
+                     dest=cache / (key + ".aac"))
+        blocks.append(block)
+        if load(block) is not None:
+            job.mix_hits += 1
+            covered += count
+            remember(block["dest"], block["dest"].with_suffix(".sha256"))
+            job.report(initial + span*covered/total, f"Dùng lại AAC • Đoạn {i}/{n}")
+            block["ready"] = True
+    missing = [x for x in blocks if not x.get("ready")]
+    limit = max(1, min(pool.workers(), len(missing)))
+    partial = {}
+
+    def build(child, block):
+        lo = initial + span*block["frame"]/total
+        hi = lo + span*block["count"]/total
+        if limit == 1:
+            child.phase = f"Trộn AAC • Đoạn {block['i']}/{n} • Dùng lại {job.mix_hits}"
+            child.report(lo, child.phase)
+        else:
+            child.report = lambda f, *a: partial.__setitem__(block["i"], f)
+            lo, hi = 0, 1
+        dest = block["dest"]
+        free(cache, limit*(block["count"]*FRAME/rate*64000 + 1048576))
+        with tempfile.TemporaryDirectory(dir=cache) as td:
+            tmp = Path(td)/"audio.aac"
+            data = encode(video, voice, rate, block["start"], block["count"], block["pre"],
+                          tmp, child, lo, hi, original_pct)
+            tmp.write_bytes(data)
+            tmp.replace(dest)
+            atomic(dest.with_suffix(".sha256"), hashlib.sha256(data).hexdigest())
+
+    def overall():
+        frames = covered + sum(partial.get(x["i"], 0)*x["count"] for x in missing if not x.get("ready"))
+        return initial + span*frames/total
+
+    def saved(block, _):
+        nonlocal covered
+        block["ready"] = True
+        covered += block["count"]
+        remember(block["dest"], block["dest"].with_suffix(".sha256"))
+        job.report(overall(), f"Đã lưu AAC • Đoạn {block['i']}/{n}")
+
+    def tick():
+        if limit > 1 and partial:
+            job.report(overall(), f"Trộn AAC • {limit} luồng • Dùng lại {job.mix_hits}")
+
+    if limit == 1:
+        for block in missing:
+            job.check()
+            build(job, block)  # same object, so Cancel kills this process at once
+            saved(block, None)
+            job.check()
+    elif missing:
+        pool.run(job, missing, build, limit, saved, tick)
+
+    joined = work / "mixed.aac"
     with joined.open("wb") as out:
-        for i, frame in enumerate(range(0, total, step), 1):
+        for block in blocks:
             job.check()
-            count = min(step, total-frame)
-            pre = min(frame, math.ceil(rate / FRAME))
-            start = (frame-pre)*FRAME
-            length = (pre+count+4)*FRAME
-            audio = track or window_key(voice, start, length, rate, job)
-            # Preserve old 50% checkpoints; other levels must never reuse a
-            # checkpoint mixed at a different volume.
-            identity = ["mix24-v1", source, audio, rate, frame, count, pre]
-            if original_pct != DEFAULT_ORIGINAL_PCT:
-                identity.append(original_pct)
-            key = digest(identity)
-            dest = cache / (key + ".aac")
-            stamp = dest.with_suffix(".sha256")
-            lo = initial + (.84-initial)*frame/total
-            hi = initial + (.84-initial)*(frame+count)/total
-            data = None
-            try:
-                if (not dest.is_symlink() and not stamp.is_symlink()
-                        and dest.stat().st_size <= count*1600 and stamp.stat().st_size == 64):
-                    block = dest.read_bytes()
-                    if hashlib.sha256(block).hexdigest() == stamp.read_text("ascii"):
-                        data = packets(block, 0, count)
-            except (OSError, ValueError):
-                pass
+            data = load(block)
             if data is None:
-                job.phase = f"Trộn AAC • Đoạn {i}/{n} • Dùng lại {job.mix_hits}"
-                job.report(lo, job.phase)
-                free(cache, count*FRAME/rate*64000 + 1048576)
-                with tempfile.TemporaryDirectory(dir=cache) as td:
-                    tmp = Path(td)/"audio.aac"
-                    data = encode(video, voice, rate, start, count, pre, tmp, job, lo, hi, original_pct)
-                    tmp.write_bytes(data)
-                    tmp.replace(dest)
-                    atomic(stamp, hashlib.sha256(data).hexdigest())
-                remember(dest, stamp)
-                label = "Đã lưu"
-            else:
-                job.mix_hits += 1
-                label = "Dùng lại"
+                raise ValueError("Đoạn AAC đã lưu bị thay đổi. Bấm Tiếp tục để tạo lại.")
             out.write(data)
-            job.report(hi, f"{label} AAC • Đoạn {i}/{n}")
-            job.check()
+    job.check()
     return ["-f", "aac", "-i", joined], None, None

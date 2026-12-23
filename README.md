@@ -9,6 +9,21 @@
 
 [Prompt dùng lại](docs/UPDATE_PROMPT.md) · [Quy trình cập nhật](docs/UPDATE_PLAN.md) · [Các tính năng cần giữ](docs/FEATURE_INVENTORY.md) · [Kiểm thử](docs/TEST_MATRIX.md)
 
+## Chưa phát hành · Ổn định và hiệu năng
+
+- Tạo lại giọng cho một câu thì video dùng đúng giọng mới. Giọng im lặng bị coi là lỗi.
+- Căn tốc độ thoại chạy song song có giới hạn, theo chế độ hiệu năng (Low Memory dùng 1-2 tiến trình).
+- Hàng đợi hiện tổng thời gian chạy và có nút **Giọng đã xong → thêm lượt MP4**.
+- App báo khi thiếu thành phần cài đặt và nhớ thư mục xuất đã chọn.
+- Chưa thử trên Windows. Chi tiết: [backlog](docs/BACKLOG.md), [QA](docs/QA_REPORT.md), [hiệu năng](docs/PERFORMANCE_PHASE3.md).
+
+Chạy kiểm thử (Python 3.12):
+
+    pip install -r requirements.txt -r requirements-dev.txt
+    python scripts/check_features.py
+
+Gói cập nhật dựng từ mã này phải gồm `core/pool.py` và `core/health.py` (đã thêm vào `packaging/Update_3.1.8.nsi`). Trước khi phát hành, nên tăng số phiên bản.
+
 ## 3.1.8 · Nhập Transcript
 
 Trong Biên tập, chọn **Nhập Transcript** hoặc **Dán transcript**, rồi chọn đúng loại.

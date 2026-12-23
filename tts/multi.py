@@ -1,5 +1,6 @@
 from config.settings import ROOT, VOICE
 import json, asyncio, time
+from functools import lru_cache
 from pathlib import Path
 import soundfile as sf
 
@@ -8,13 +9,19 @@ EDGE = "Edge TTS"
 SAMPLE = "Chào bạn đã sử dụng app này nhé."
 
 
+@lru_cache(maxsize=2)
+def _presets(path, stamp):
+    """The preset file is over 2 MB and is consulted for every spoken line."""
+    names = list(json.loads(Path(path).read_text("utf8"))["presets"])
+    return tuple(sorted(names, key=lambda x: x != "Minh Quân"))
+
+
 def voices(kind):
     if kind == VIE:
         p = ROOT / "vieneu/assets/voices_v3_nano.json"
         if not p.is_file():
             return []
-        names = list(json.loads(p.read_text("utf8"))["presets"])
-        return sorted(names, key=lambda x: x != "Minh Quân")
+        return list(_presets(str(p), p.stat().st_mtime_ns))
     if kind == EDGE:
         return ["vi-VN-NamMinhNeural", "vi-VN-HoaiMyNeural"]
     return [VOICE] if kind == "Piper" else []

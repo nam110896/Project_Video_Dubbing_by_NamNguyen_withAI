@@ -298,6 +298,8 @@ class Runner(EditorWindow):
             status, msg = "paused", "Chờ bạn chọn • " + self.error30
         if status == "done" and getattr(self, "mix_notice", ""):
             msg = self.mix_notice + " • " + msg
+        if status == "done" and getattr(self, "timing_notice", ""):
+            msg = self.timing_notice + " • " + msg
         self.pulse.stop()
         self.workspace.watch.stop()
         self.workspace.delay.stop()

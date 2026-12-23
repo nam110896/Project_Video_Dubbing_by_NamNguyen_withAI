@@ -22,3 +22,46 @@
 3.1.7 · STT và SRT liên tục, số dòng hiện/tổng, tìm theo vị trí và thay theo phạm vi. Gỡ các nút thừa theo yêu cầu ở Biên tập và Đọc chữ. Chuyển cấu hình tiếng Anh của sách sang Thử giọng. Thêm đối chiếu nhóm OCR và gợi ý có duyệt.
 
 3.1.8 · Biên tập tách bảy cách nhập tệp và dán. SRT đưa [Vai A/B/C] vào cột Vai. Chọn lại loại khi sai, không tự chuyển sang sửa bảng.
+
+Chưa phát hành · Bộ đệm căn tốc độ thoại theo nội dung âm thanh. Trước đây, tạo lại giọng cho một câu vẫn có thể ghép bản .fit.wav cũ khi mốc và tốc độ không đổi.
+
+## Chưa phát hành — tối ưu pipeline (Phase 2)
+
+- Giọng đọc im lặng hoàn toàn cho câu có chữ/số nay bị coi là lỗi, không được lưu cache.
+- Sau khi ghép, báo số câu đọc lấn sang câu kế (không đổi mốc thời gian hay âm thanh).
+- Ước tính dung lượng trống tính theo đúng các tệp trung gian được tạo.
+- Ghi tệp lỗi không để lại tệp tạm; cài model tách nhạc lỗi giữ nguyên model cũ.
+
+## Chưa phát hành — hiệu năng (Phase 3)
+
+- Tạo bản tăng tốc lời thoại và các đoạn AAC của MP4 nhanh song song, có giới hạn theo cài đặt hiệu suất.
+- Giảm một nửa dung lượng gain.wav. Số đo: docs/PERFORMANCE_PHASE3.md.
+
+## Chưa phát hành — quy trình ba bước
+
+- Hàng đợi hiện tổng thời gian chạy (gồm các lần chạy lại, không tính lúc tạm dừng).
+- Nút “Giọng đã xong → thêm lượt MP4”: tạo lượt Voice → MP4 từ MP3 và .timing.json đã lưu, không tạo giọng lại.
+- Máy được Auto xếp Low Memory chạy tối đa 2 tiến trình FFmpeg song song.
+
+## Chưa phát hành — trải nghiệm Windows (Phase 4)
+
+- Lúc mở app, báo tên tệp bị thiếu (FFmpeg, model trong manifest, VieNeu Nano).
+- Thư mục xuất đã chọn được dùng cho dự án mới; hồ sơ cấu hình đã lưu vẫn được ưu tiên.
+- Mở dự án nhanh hơn (không đặt lại stylesheet trùng); danh sách giọng VieNeu chỉ đọc một lần.
+- Lỗi thiếu thư viện có thông báo tiếng Việt; events.log ghi tên tệp và số dòng nơi lỗi, không ghi nội dung.
+- Lưu ý khi đóng gói bản cập nhật: có hai module mới core/pool.py và core/health.py.
+
+## Chưa phát hành — bảo toàn chức năng (Phase 5)
+
+- Thêm phân loại cho FEAT-001..037 trong FEATURE_INVENTORY và hồ sơ PHASE5_BASELINE.
+- Thêm test_baseline_ui (không mất tab, nút, chế độ hàng đợi so với 3.1.8) và test_narration_guard (FEAT-017).
+- Không gỡ chức năng, không đổi mã ứng dụng trong bước này.
+
+## Chưa phát hành — kiểm thử tự động (Phase 6)
+
+- Thêm bộ test_qa_* (12 nhóm), cấu hình Ruff, mypy, pip-audit, workflow Quality. Sửa workflow cũ để cài PySide6. Không đổi mã ứng dụng. Xem QA_REPORT.md.
+
+## Chưa phát hành — triển khai có kiểm soát (Phase 7)
+
+- Script cập nhật chép thêm `core/pool.py` và `core/health.py`; có test chặn việc bỏ sót module mới.
+- Thêm `docs/BACKLOG.md`.

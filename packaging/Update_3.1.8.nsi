@@ -320,6 +320,10 @@ Section
   IfFileExists "$INSTDIR\backup_before_3.1.8\core\precision.py" 0 failed
   SetOutPath "$INSTDIR\_internal\core"
   IfErrors failed
+  File "..\core\pool.py"
+  IfErrors failed
+  File "..\core\health.py"
+  IfErrors failed
   File "..\core\reader28.py"
   IfErrors failed
   File "..\core\profiles28.py"

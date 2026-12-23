@@ -38,6 +38,9 @@ Mã cố định. VERIFIED dựa trên yêu cầu người dùng và mã liên q
 | REQ-032 | FEAT-032 | INFERRED | HIGH | Giữ tương thích tên mode cũ và nhật ký lần chạy | Mở DB thử của phiên bản trước, xác nhận không mất bản ghi |
 | REQ-033 | FEAT-033 | INFERRED | HIGH | Đánh giá khung nhiều mã rời, số và ký hiệu trước khi đọc | Kiểm tra năm dòng đầu tập 13 và đối chứng mã sản phẩm, phần trăm |
 | REQ-034 | FEAT-034 | UNVERIFIED | MEDIUM | Chưa có xác nhận cần tự lấy nội dung URL thay cho nhập tệp hoặc dán | Kiểm tra phạm vi nhập trong README, không tự động tải URL |
+| REQ-035 | FEAT-035 | VERIFIED | MEDIUM | Cộng thời gian chạy của các lượt, không tính lúc tạm dừng | tests/test_queue_flow.py |
+| REQ-036 | FEAT-036 | INFERRED | MEDIUM | Mỗi lượt giọng đã xong thêm đúng một lượt MP4, không tạo lại giọng | tests/test_queue_flow.py |
+| REQ-037 | FEAT-037 | VERIFIED | MEDIUM | Báo tên tệp FFmpeg hoặc model còn thiếu khi mở app | tests/test_desktop.py |
 
 ### Phê duyệt 3.1.5
 
