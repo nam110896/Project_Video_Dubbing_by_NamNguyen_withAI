@@ -1,0 +1,28 @@
+"""Run the headless feature gate in a temporary app profile."""
+from pathlib import Path
+import os
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+SUITES = ("test_queue303_store", "test_queue304", "test_release305",
+          "test_release310", "test_release311", "test_release312",
+          "test_release313", "test_feature_contracts")
+
+
+def main():
+    with tempfile.TemporaryDirectory() as folder:
+        env = dict(os.environ, LOCALAPPDATA=folder, PYTHONPATH=str(ROOT / "tests"),
+                   PYTHONUTF8="1", QT_QPA_PLATFORM="offscreen")
+        for command in (
+            ["compileall", "-q", "app", "core", "config", "tts", "tests", "packaging", "scripts"],
+            ["unittest", "-v", *SUITES],
+            ["pytest", "--noconftest", "-q", "tests/test_cleaning302.py",
+             "tests/test_restore314.py", "-k", "not test_gui"],
+        ):
+            subprocess.run([sys.executable, "-m", *command], cwd=ROOT, env=env, check=True)
+
+
+if __name__ == "__main__":
+    main()

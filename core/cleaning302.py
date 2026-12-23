@@ -160,7 +160,7 @@ def snapshot314(mode="balanced", names="", root=ROOT):
         path=user_filters.DIRECTORY/name
         text=user_filters.load(path) if path.exists() else user_filters.DEFAULTS[i]
         lists.append([line.strip().casefold() if i else line.strip() for line in text.splitlines() if line.strip()])
-    return dict(cfg,pack=enriched(cfg['pack']),revision314=True,filters314=lists)
+    return dict(cfg,pack=enriched(cfg['pack']),revision314=True,review315=True,filters314=lists)
 
 
 def policy(m):
@@ -258,6 +258,16 @@ def analyze(rows, cfg, *, merge=True, noise=True, job=None, continuous_ocr=False
         if text!=row["text"]:codes.append("P002/P003")
         if not text:
             decisions.append(dict(group=[row],best=None,apply=True,codes=["P004"],flags=[],suggestion=""));continue
+        if cfg.get("review315") and not FOREIGN.search(text):
+            from .context315 import dense, uncertain_phrase, DENSE, CONTEXT
+            if noise and dense(text):
+                flags.append(DENSE)
+            if uncertain_phrase(text):
+                flags.append(CONTEXT)
+            if flags:
+                decisions.append(dict(group=[row],best=row,apply=False,codes=[],flags=flags,
+                                      suggestion="",proposed=None,review315=True))
+                continue
         locked314=cfg.get("revision314") and (row.get("anchor") or row.get("bo_locked"))
         if not locked314 and not FOREIGN.search(text) and rx:
             locked=None
@@ -432,6 +442,11 @@ def guard_ai(rows, groups, cfg):
         raise ValueError("AI trả sai số dòng • Giữ transcript trước khi kiểm tra.")
     out=[]
     for old,(_,new) in zip(rows,groups):
+        if cfg.get("review315"):
+            from .context315 import dense, uncertain_phrase
+            if dense(old["text"]) or uncertain_phrase(old["text"]):
+                out.append(([old],old))
+                continue
         if (not new or not normalize(new["text"]) or new.get("uncertain") or
                 risk(old["text"],new["text"]) or
                 (new["text"]!=old["text"] and match_protected(old["text"],cfg["protect"])) or

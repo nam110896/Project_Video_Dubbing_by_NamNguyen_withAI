@@ -3,7 +3,7 @@ from PySide6.QtCore import QSettings,QEvent,QObject,Qt
 from PySide6.QtWidgets import (QDialog,QLineEdit,QPlainTextEdit,QLabel,QAbstractButton,QGroupBox,QTableWidget,QComboBox,
     QStyledItemDelegate,QStylePainter,QStyleOptionComboBox,QStyle,QHBoxLayout,QWidget,QApplication,QMessageBox)
 from .english28 import TEXT
-TEXT.update({"Chỉ dòng gộp":"Merged rows only","Chỉ dòng xóa":"Deleted rows only","Lọc liên kết, số rời và ký tự nhiễu":"Remove links, standalone numbers and OCR noise",
+TEXT.update({"Nhiễu và cụm đa nghĩa":"Noise and ambiguous phrases","Chỉ dòng gộp":"Merged rows only","Chỉ dòng xóa":"Deleted rows only","Lọc liên kết, số rời và ký tự nhiễu":"Remove links, standalone numbers and OCR noise",
 "Cân bằng và Chuyên sâu chọn sẵn các sửa đổi, xóa nhiễu và gộp trùng ở mốc đầu. Bỏ chọn để giữ dòng gốc. An toàn chỉ chuẩn hóa và gợi ý.":"Balanced and Deep preselect repairs, noise removal and duplicate merges at the earliest time. Uncheck to keep originals. Safe normalizes and suggests only.","Thử giọng • VI / EN":"Voice preview • VI / EN","Câu mẫu Việt":"Vietnamese sample","Tải và cài giọng Anh":"Download and install English voice","Đã cài Piper English":"Piper English installed","Tải giọng Anh":"Download English voice",'Đọc sách':'Audiobook','Đọc chữ':'OCR','Biên tập':'Editor','Giọng AI':'AI Voice','Xuất':'Export','Thử giọng':'Voice preview',
  'Anh':'English','Anh • Đa khung':'English • Multi-frame','Việt tự động':'Vietnamese • Auto','Việt • Đa khung':'Vietnamese • Multi-frame','Việt HD':'Vietnamese HD',
  'Trung giản thể':'Chinese (Simplified)','Trung phồn thể':'Chinese (Traditional)','Hàn':'Korean','Nhật':'Japanese',

@@ -1,0 +1,15 @@
+# Video Dubber Pro · Kiến trúc và phạm vi audit
+
+[Kho GitHub](https://github.com/nam110896/Project_Video_Dubbing_by_NamNguyen_withAI) riêng tư. Nhánh mặc định main, HEAD khi bắt đầu 14e8a560498a5d5e81dc971ab4d9eb29040754b7. Chỉ thấy main trước khi tạo audit/full-project-recovery. Kho mã dùng Python 3.12, PySide6, SQLite, FFmpeg, OCR và TTS cục bộ. requirements.txt ghim phiên bản chính. NSIS đóng gói trên Windows, updater delta dùng Python, C và GCC trên Linux x64. pytest và unittest cùng tồn tại.
+
+## Luồng thực thi
+
+- main.py khởi tạo Qt. app/dashboard30.py quản lý dự án và hàng đợi. core/queue30.py dùng SQLite WAL, BEGIN IMMEDIATE và chỉ mục exclusive_run cho một job chạy. app/runner30.py xử lý nền. Bảng jobs và events cùng khai báo schema tại 852f0bf3 và 14e8a560. Giữ tên mode cũ, JSON config, marker và các trạng thái.
+- app/workspace.py quản lý dự án, core/portable16.py chuyển vị trí tệp. app/resume13.py và app/process15.py giữ điểm tiếp tục. Cache giọng thuộc phiên bản cấu hình. Không thay hàng loạt đường dẫn khi mở dự án cũ.
+- app/subtitle_ocr_tab.py quét vùng. app/subtitle_editor_tab.py chuyển sang app/cleaning302_ui.py rồi app/review33.py. app/main_window.py gọi trước và sau AI. core/cleaning302.py tạo quyết định theo nhóm và ghi báo cáo. revision314 chọn core/restore314.py cho chế độ phù hợp. Bản gốc, nhóm, best, flags và thời gian là giao diện giữa bộ lọc và bảng duyệt. Bỏ dấu chọn phải khôi phục toàn nhóm.
+- app/import310.py đọc TXT/SRT/VTT hoặc văn bản dán. app/translate_dialog.py và core/translate.py chọn dịch. Không lưu khóa trong snapshot phát hành. app/voice_studio_tab.py chuyển cấu hình sang tts/tts_cache.py và tts/voice_manager.py. core/audio_sync.py căn lời, core/audio_mixer.py và core/video_exporter.py xuất video. app/book_tab.py và core/reader28.py dùng lại giọng cho sách.
+- packaging/assemble_from_full.py lấy runtime nền đã xác minh. Không có model nhị phân trong Git. Phân biệt lỗi môi trường không có model với mất tính năng. Xem README để dựng bộ cài.
+
+## Giới hạn bằng chứng
+
+Phiên làm việc bắt đầu bằng bản ZIP 3.1.4 ngoài Git. Tạo thư mục riêng và kiểm tra trạng thái sạch trong bản sao cục bộ, không chạm thư mục người dùng. Đã đối chiếu SHA blob 15 tệp chính gồm AGENTS, README, requirements, main, UI, bộ lọc, queue và test với GitHub. Không coi lịch sử Git cục bộ tạm là lịch sử upstream. GitHub search trả về 8 commit, compare từ 521c5474 đến 14e8a560 cho 7 commit tiếp theo. Bảy cặp liền nhau đều cách nhau một commit. Xem HISTORY.md. Không thấy issues, PR hay lượt Actions tại HEAD khi bắt đầu. GitHub connector không liệt kê được tags, Releases và rulesets. Chưa xác nhận sự hiện diện hay vắng mặt của chúng. Chỉ dùng hội thoại được cung cấp và các bản lưu có thể đọc. Không giả định có lịch sử ChatGPT khác.

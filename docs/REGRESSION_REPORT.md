@@ -1,0 +1,45 @@
+# Báo cáo hồi quy
+
+So sánh trước thay đổi tại 14e8a560. Các đầu vào thật ở máy kiểm thử riêng. Không đưa phim, phụ đề khách hàng hoặc dữ liệu cá nhân lên Git.
+
+## R01 · FEAT-004 · HIGH · CONFIRMED
+
+Thay sai cụm đa nghĩa. Chạy cùng đầu vào tổng hợp trên đường xử lý cũ và mới. Bản 3.0.2 chỉ chuẩn hóa hoặc gợi ý với hai câu đối chứng. Bản 3.1.4 ở Cân bằng cho “Con gái quà tặng mẹ.” thay vì “Con gói quà tặng mẹ.” và “Ban nãy giờ đi đâu vậy?” thay vì “Bà nãy giờ đi đâu vậy?”. Điểm nghi ngờ 14e8a560. Bản tham chiếu 852f0bf3 cho hành vi bộ lọc cũ, chưa xác nhận toàn bộ GUI. core/restore314.py dùng PAT và fix theo cụm, sau đó kiểm tra c.risk chủ yếu cho số và phủ định. Rủi ro là đọc sai khi Auto Process. Cần kiểm tra cả câu đúng đã có và bản OCR tương tự, bảo vệ tên, kiểm tra gộp và hoàn tác. Không mở rộng thay thế toàn cục.
+
+## R02 · FEAT-033, FEAT-004 · HIGH · CONFIRMED defect, UNKNOWN regression
+
+Tập 13 có 665 dòng. Năm dòng đầu từ 00:01:31,100 đến 00:01:33,600 chứa chuỗi số, chữ lẫn ký hiệu. Cả năm còn trong đầu ra Cân bằng 14e8a560. Những cờ duyệt thông thường không mặc nhiên ngăn TTS. core/transcript_cleanup.py symbol_noise đếm ký hiệu nhưng chuỗi trộn nhiều số và chữ có thể không chạm ngưỡng. core/restore314.py noise_reason kiểm tra một số dạng hẹp. Không có bằng chứng một phiên bản cũ lọc đúng cả năm. Không xác định commit bắt đầu. Đề xuất nhận diện riêng có đối chứng, duyệt trên khung gốc. Kiểm tra với REQ-033.
+
+## R03 · FEAT-004 · MEDIUM · CONFIRMED variation
+
+Cùng mã 14e8a560, cùng SRT tập 13, Cân bằng cho 519 hàng khi thiếu model xếp hạng và 466 khi có model thử từ gói cũ. Trường hợp có model loại 28 dòng, gộp bớt 171. Tập 12 với model giữ 327/548. Chế độ An toàn giữ 665 và 548 dòng tương ứng. Không có đáp án chuẩn từ âm thanh. Không biết commit cuối có kết quả giống nhau. core/restore314.py restore kiểm tra MODELS/viet_rank.json trước prepare, similar và clarity. Hành vi dự phòng này có từ 14e8a560. Kiểm tra tài nguyên khi so sánh máy. Không buộc tải model trong CI.
+
+## R04 · FEAT-004, FEAT-005 · HIGH · CONFIRMED historical, partly recovered
+
+dd4b17fe còn gọi core.finishing.filter_dialogue từ app/subtitle_editor_tab.py. 852f0bf3 chuyển sang app/cleaning302_ui.py và core/cleaning302.py. Trong đường thủ công cũ continuous_ocr mặc định False, cặp trùng chỉ được gắn cờ. 14e8a560 nối thêm snapshot314 và restore314, giữ nhánh snapshot cũ cho lượt đang dở. Xác nhận bằng mã Git và thử đối chứng thuật toán. Chưa xác minh giao diện cũ trong Windows. Kiểm tra cặp trùng cùng vai ở mốc sớm nhất, khác vai, số lượng, phủ định và không tự đổi snapshot. Không khôi phục toàn bộ code cũ.
+
+## R05 · FEAT-005 · LOW · CONFIRMED documentation
+
+README phần Thanh lọc giữ mô tả 860 quy tắc của 852f0bf3 sau khi 14e8a560 thêm core/rules314.py. Kho cơ sở có 860, bổ sung 355 ID để đạt 1.215 trong gói mặc định. Quy tắc phát hiện, đề xuất và tự sửa khác nhau. Đối chiếu snapshot314 và chỉnh README, kiểm thử bằng test_restore314.
+
+## Ngoại lệ và phần chưa xác minh
+
+- FEAT-031 được chủ dự án yêu cầu gỡ. app/tools229.py tại 5d7fff87 còn Drive Connection, dd4b17fe bỏ khỏi dãy tab. core/drive229.py và core/link28.py còn trên đĩa không chứng minh UI còn hoạt động. Không xóa hay tái kích hoạt. Nhập VTT vẫn độc lập.
+- FEAT-028 · LOW · SUSPECTED. Còn chuỗi tiếng Việt trong cờ core/restore314.py. Chưa biết lớp dịch lúc chạy bao phủ hết không. Chưa có commit xác nhận hoàn chỉnh, cần mở bảng xem trước ở cả hai ngôn ngữ để kiểm tra.
+- Các rủi ro ngoài phạm vi đã thử vẫn cần ma trận thủ công, đặc biệt Windows, model thật, provider trả phí, phát âm và media dài.
+
+## Kiểm chứng sau phê duyệt · 3.1.5
+
+Người dùng chọn sửa theo ngữ cảnh, đánh dấu nhiễu để duyệt và giữ hoàn tác. Trên 3.1.4 có ba kiểm thử tái hiện lỗi. Trên nhánh thử cả ba đạt. R01 giữ động từ trong “Con gói quà tặng mẹ.” và chủ ngữ trong “Bà nãy giờ đi đâu vậy?”. Vẫn sửa “Có một người con gói rất đẹp.”. R02 phát hiện cả năm dòng đầu tập 13, không tự xóa. Tắt lọc nhiễu sẽ tắt cờ OCR-DENSE. Chỉ lượt dùng cấu hình mới mới bật review315.
+
+| Dữ liệu | Đầu vào | An toàn | Cân bằng thiếu model | Cân bằng có model thử | ID cần duyệt mới |
+|---|---:|---:|---:|---:|---|
+| Tập 12 | 548 | 548 | 362 | 327 | Không |
+| Tập 13 | 665 | 665 | 519 | 466 | 1–5 |
+
+Đã kiểm tra hai chế độ với và không có viet_rank.json từ gói 2.2.2. Cả tám lần đều khớp đầu ra của cấu hình tắt review315 trên cùng mẫu, giữ thứ tự nguồn khi mở lại nhóm và qua validate. Cờ duyệt nằm trong quyết định lọc. Không lưu mẫu riêng hoặc model trong Git. Chưa đo độ chính xác với âm thanh chuẩn. Quy tắc dựa vào từ lân cận trong câu, có thể bỏ sót hoặc chặn chỉnh sửa khác trong cùng dòng. Auto Process có thể đọc cả dòng nhiễu nếu chưa duyệt.
+
+BLOCKED · Chưa xác minh toàn bộ tag, release, quy tắc bảo vệ nhánh và lịch sử ngoài các commit truy cập được.
+REASON · Phiên kết nối chỉ cung cấp một phần thông tin kho.
+REQUIRED ACCESS OR INPUT · Danh sách refs, release và cài đặt bảo vệ từ chủ kho.
+NEXT ACTION · Đối chiếu SHA mới với HISTORY.md trước khi mở rộng phạm vi kết luận.
