@@ -1,9 +1,17 @@
 # Video Dubber Pro — Vietnamese Subtitle AI Dubber
 
 **Tác giả:** Nam Nguyen  
-**Phiên bản mã nguồn:** 3.1.5 · Windows 10/11 64-bit · Tiếng Việt / English
+**Phiên bản mã nguồn:** 3.1.6 · Windows 10/11 64-bit · Tiếng Việt / English
 
 Ứng dụng desktop đọc phụ đề trực tiếp từ video, chỉnh sửa và dịch lời thoại, tạo giọng lồng tiếng bằng AI cục bộ, ghép MP4 và đọc sách. Dùng các chế độ offline khi đã cài đủ model. Không yêu cầu tài khoản Drive.
+
+## Nâng cấp và bảo toàn tính năng
+
+[Prompt dùng lại](docs/UPDATE_PROMPT.md) · [Quy trình cập nhật](docs/UPDATE_PLAN.md) · [Các tính năng cần giữ](docs/FEATURE_INVENTORY.md) · [Kiểm thử](docs/TEST_MATRIX.md)
+
+## 3.1.6 · Thanh lọc trước đối chiếu
+
+Cài bản cập nhật nhỏ trên 3.1.5 sau khi lưu dự án và đóng ứng dụng. Chọn Việt • Đa khung, bật lọc nhiễu và gộp trùng, nhấn Quét phụ đề + Thanh lọc. Auto Process và FIFO mới áp dụng cùng thứ tự khi bật Thanh lọc trước AI. Tác vụ cũ giữ cấu hình đã lưu. Muốn áp dụng cho phim cũ, tạo lượt quét mới sau khi sao lưu. Không cần hủy lượt cũ.
 
 ## Bản thử 3.1.5
 
@@ -179,15 +187,15 @@ py -3.12 packaging/assemble_from_full.py $base --base-sha256 $hash --seven $seve
 
 Đổi các đường dẫn công cụ nếu cài tại vị trí khác. Script xác minh checksum nền và model, ghép code hiện tại vào runtime, chạy NSIS rồi giải nén bộ cài để đối chiếu từng tệp. Kết quả:
 
-- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.1.5.exe`
-- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.1.5.sha256.txt`
+- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.1.6.exe`
+- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.1.6.sha256.txt`
 
 EXE vừa tạo có thể có SHA khác EXE phát hành vì nội dung/metadata build thay đổi. Test trên Windows trước khi phân phối. Nếu muốn rebuild chỉ từ dependency wheel mà không có bộ cài nền, cần cung cấp model, bin, notices và dựng launcher/runtime tương thích; các script PyInstaller/Inno Setup cũ chỉ để tham khảo, chưa xác minh cho clean build 3.0.2 và updater có thể không tương thích với launcher khác.
 
 ### 4.2 Gói cập nhật nhỏ (cho bản đã cài)
 
 ```powershell
-py -3.12 packaging/build_update_315.py --makensis "C:\Program Files (x86)\NSIS\makensis.exe" --source-zip
+py -3.12 packaging/build_update_316.py --makensis "C:\Program Files (x86)\NSIS\makensis.exe" --source-zip
 ```
 
 Kết quả ở `dist/`: Update EXE và ZIP mã nguồn đã track trong Git. Nếu dùng ZIP mã nguồn không có thư mục .git, bỏ tham số `--source-zip`. Update không thay thế Full Setup, không chứa runtime/model. Chỉ dùng với bản nền tương thích.

@@ -38,3 +38,6 @@ Mốc đầu là phiên bản Git đầu tiên có bằng chứng cho nhóm, cá
 | FEAT-032 | Lịch sử hàng đợi — Giữ tương thích tên mode cũ và nhật ký lần chạy | REQ-032 | 3.0.2 · 852f0bf3 | ? | core/queue30.py app/runner30.py | SQLite | ACTIVE | HIGH | Giữ hợp đồng và chạy FEAT-032 trước khi đổi |
 | FEAT-033 | Phát hiện OCR nhiễu dày — Đánh giá khung nhiều mã rời, số và ký hiệu trước khi đọc | REQ-033 | 3.1.4 · 14e8a560 | 3.1.5 · mẫu 5 dòng | core/context315.py core/restore314.py core/cleaning302.py | Python | PARTIALLY_WORKING | HIGH | R02 |
 | FEAT-034 | Liên kết web trực tiếp — Chưa có xác nhận cần tự lấy nội dung URL thay cho nhập tệp hoặc dán | REQ-034 | 3.1.4 · 14e8a560 | ? | app/import310.py | Mạng | NOT_IMPLEMENTED | MEDIUM | Chờ xác nhận |
+
+
+FEAT-004 · 3.1.6 · core/subtitle_detector.py gọi bộ lọc trước verify và verify_english. Tiếng Anh giữ chế độ bảo thủ, loại URL riêng khi bật lọc ở chế độ cân bằng hoặc sâu.

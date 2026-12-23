@@ -42,3 +42,6 @@ Mã cố định. VERIFIED dựa trên yêu cầu người dùng và mã liên q
 ### Phê duyệt 3.1.5
 
 REQ-004 và REQ-033 · Giữ câu đa nghĩa khi thiếu căn cứ, tách hàng nghi nhiễu để duyệt, giữ bản gốc và hoàn tác. Không thay chính sách của lượt đã lưu. Kiểm tra bằng tests/test_feature_contracts.py và thử lưu, hoàn tác, mở lại trên bản sao Windows.
+
+
+REQ-004 · 3.1.6 · Với lượt đa khung mới có Thanh lọc, lọc xong trước khi lên lịch đọc lại. Không làm mất câu nghi thiếu dòng.

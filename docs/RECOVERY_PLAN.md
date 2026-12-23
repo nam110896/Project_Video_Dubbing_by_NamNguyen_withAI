@@ -1,3 +1,5 @@
+> Quy trình hiện hành cho những lần nâng cấp sau nằm ở [UPDATE_PLAN.md](UPDATE_PLAN.md). Tài liệu dưới đây ghi lại lần phục hồi 3.1.5.
+
 # Kế hoạch bảo toàn tính năng
 
 Mốc kiểm tra ngày 23/12/2026 là [14e8a560](https://github.com/nam110896/Project_Video_Dubbing_by_NamNguyen_withAI/commit/14e8a560498a5d5e81dc971ab4d9eb29040754b7) trên main. Làm việc ở audit/full-project-recovery. [Prompt nguyên văn](AUDIT_PROMPT.txt).

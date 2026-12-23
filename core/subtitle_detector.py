@@ -84,6 +84,7 @@ def scan(
     filter_noise=False,
     span=None,
     safe_clean=False,
+    before_frames=None,
 ):
     begin, dur = span or (0, video["duration"])
     if not 0 <= begin < dur <= video["duration"] + 0.0005:
@@ -239,8 +240,17 @@ def scan(
             checkpoint()
     from .transcript_cleanup import symbol_noise
 
+    candidates = rows
+    if rows and before_frames is not None and backend in (DEEP, EN_DEEP):
+        job.check()
+        job.report(.65, f"Thanh lọc trước đối chiếu • {len(rows)} dòng")
+        candidates = before_frames(rows)
+        job.check()
+        if not candidates:
+            raise ValueError("Không còn câu sau Thanh lọc. Tắt lọc nhiễu rồi tiếp tục bản quét.")
+        job.report(.65, f"Thanh lọc • {len(rows)} → {len(candidates)} dòng • Chuẩn bị đối chiếu")
     checked = (
-        (verify_english if backend==EN_DEEP else verify)(rows, video, roi, screen.engine, threshold, job)
+        (verify_english if backend==EN_DEEP else verify)(candidates, video, roi, screen.engine, threshold, job)
         if backend in (DEEP,EN_DEEP)
         else rows
     )

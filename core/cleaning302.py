@@ -160,7 +160,7 @@ def snapshot314(mode="balanced", names="", root=ROOT):
         path=user_filters.DIRECTORY/name
         text=user_filters.load(path) if path.exists() else user_filters.DEFAULTS[i]
         lists.append([line.strip().casefold() if i else line.strip() for line in text.splitlines() if line.strip()])
-    return dict(cfg,pack=enriched(cfg['pack']),revision314=True,review315=True,filters314=lists)
+    return dict(cfg,pack=enriched(cfg['pack']),revision314=True,review315=True,preverify316=True,filters314=lists)
 
 
 def policy(m):
@@ -475,3 +475,39 @@ def read_learning_transcript(path):
         rows.append(r)
     check_rows(rows)
     return rows
+
+
+def frame_filter(cfg, backend, merge, noise, job, home, capture=None):
+    """Build one pre-verification pass. Existing jobs keep their original order."""
+    from .precision import DEEP, EN_DEEP
+    if not cfg or not cfg.get("preverify316") or backend not in (DEEP, EN_DEEP):
+        return None
+    english = backend == EN_DEEP
+    active = (dict(cfg, mode="safe", pack=dict(cfg["pack"], rules=[], custom=[]))
+              if english else cfg)
+
+    def prepare(rows):
+        # Missing lines must reach the frame reader, even when they look like noise.
+        decisions = analyze(rows, active, merge=merge, noise=noise, job=job, continuous_ocr=True)
+        kept = []
+        for d in decisions:
+            group = d["group"]
+            if any(r.get("incomplete") for r in group):
+                for row in group:
+                    kept.append(dict(group=[row], best=row, apply=False, codes=[],
+                                     flags=["OCR • Có thể thiếu dòng"], suggestion=""))
+                continue
+            if (english and noise and active["mode"] == "safe" and cfg["mode"] != "safe"
+                    and not d.get("review315") and len(group) == 1
+                    and not any(group[0].get(k) for k in ("anchor", "bo_locked"))
+                    and not match_protected(group[0]["text"], cfg["protect"])
+                    and re.fullmatch(r"(?i)(?:https?://|www\.)\S+", group[0]["text"].strip())):
+                d.update(best=None, apply=True, codes=["OCR • URL"])
+            kept.append(d)
+        job.check()
+        report(home, "ocr" if capture is None else "before-ai", kept, cfg)
+        if capture is not None:
+            capture.extend(kept)
+        return [row.copy() for row in result(kept)]
+
+    return prepare

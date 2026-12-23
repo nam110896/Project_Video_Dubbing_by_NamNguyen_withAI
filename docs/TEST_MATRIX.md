@@ -44,3 +44,10 @@ Linux, Python 3.12. Chạy `python scripts/check_features.py` để biên dịch
 Dùng `python packaging/delta315/build.py BASE_ZIP UPDATE_EXE` và `python packaging/delta315/test.py BASE_ZIP UPDATE_EXE` với ZIP nguồn 3.1.4. Đạt 8 mô phỏng normal, partial, wrong, custom, BUSY, CANCEL, FAIL, REG. Không coi đây là thử trên Windows.
 
 TEST NOT RUN · GUI Qt thực, Full Setup NSIS, Windows 10/11, dịch vụ có phí, phim nhiều giờ và phát giọng thật. Trước khi phát hành, trên bản sao 3.1.4 hãy thử cập nhật, mở lượt cũ, lọc transcript mới, xem riêng cờ, bỏ chọn, lưu, hoàn tác, lưu lại, mở lại và so từng ID, vai, mốc, văn bản với bản gốc. Thử lại bằng hai ngôn ngữ UI.
+
+
+3.1.6 · tests/test_frames316.py kiểm tra checkpoint, cờ thiếu dòng, tiếng Anh và giữ cấu hình cũ. Mô phỏng SRT 12 và 13 với viet_rank.json của 3.1.5. Số câu cần đối chiếu lần lượt từ 150 xuống 16 và từ 181 xuống 91. Chưa thử trên video gốc và Windows.
+
+### Kiểm tra bảo toàn qua từng PR
+
+Chạy scripts/check_preservation.py --base BASE_SHA để đối chiếu ID và tên test đã có. Chạy scripts/check_features.py để kiểm thử hành vi, gồm test_frames316, test_preservation, test_split và test_portable của sách. Kiểm tra tên không phát hiện được mọi thay đổi trong thân test, vì vậy phải duyệt diff và xem kết quả chạy thật. Các test Qt và trường hợp thủ công vẫn cần kiểm tra riêng.
