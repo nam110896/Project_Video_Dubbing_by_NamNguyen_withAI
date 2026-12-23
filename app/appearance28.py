@@ -111,7 +111,8 @@ class Appearance(QObject):
         self.en=self.language.currentIndex()==1
         light=self.theme.currentIndex()==1
         self.pref.setValue('language',int(self.en));self.pref.setValue('theme',int(light))
-        m.setStyleSheet(LIGHT if light else self.original)
+        sheet=LIGHT if light else self.original
+        if m.styleSheet()!=sheet:m.setStyleSheet(sheet)
         for w,s in self.styles.items():w.setStyleSheet('color:#175e67' if light else s)
         nav=m.navigation;nav.blockSignals(True);nav.clear()
         for i,s in enumerate(self.tabs):

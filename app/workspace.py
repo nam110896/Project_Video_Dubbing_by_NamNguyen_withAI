@@ -204,6 +204,14 @@ class Workspace(Page):
             index = 0 if index == 6 else index - 1 if index > 6 else index
         tabs.setCurrentIndex(max(0, min(index, tabs.count()-1)))
 
+    def remember_folder(self, path):
+        """A folder picked by hand also becomes the start folder of new projects.
+
+        A saved named profile still wins, because base() reads it first.
+        """
+        self.global_cfg = dict(self.global_cfg, folder=str(path))
+        self.mark()
+
     def base(self):
         return read(self.profile_path(self.active), self.global_cfg)
 

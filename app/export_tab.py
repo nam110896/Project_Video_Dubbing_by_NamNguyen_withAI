@@ -130,6 +130,7 @@ class Export(Page):
         path = QFileDialog.getExistingDirectory(self, "Lưu vào", self.path.text())
         if path:
             self.path.setText(path)
+            self.m.workspace.remember_folder(path)
             self.last = None
 
     def open(self):
