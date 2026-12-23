@@ -7,7 +7,7 @@ from .widgets import *
 from core.subtitle_manager import atomic,seconds,stamp
 from config.settings import DATA
 
-EMPTY="(giữ nguyên, câu sẽ trống)"
+EMPTY="(hết chữ, dòng sẽ bị xóa)"
 LIMITS=["Tất cả OCR","Dưới 50%","Dưới 70%","Dưới 80%","Dưới 90%","Tùy chỉnh"]
 
 def install(e):
@@ -181,10 +181,19 @@ def pattern(pairs,case,whole):
     rx=re.compile(body,0 if case else re.I)
     return rx,lambda m:mapping.get(fold(m[0]),m[0])
 
+STOPS=tuple(",.;:!?…")
+
 def without(text,spans):
-    """Remove spans and the one space each would leave doubled or dangling."""
+    """Remove spans, and only the space or punctuation each would leave doubled or dangling."""
     for a,b in reversed(spans):
         left,right=text[:a],text[b:]
+        if any(c.isalnum() for c in text[a:b]):
+            before,after=left.rstrip(),right.lstrip()
+            if not before and after[:1] in STOPS:
+                right=after.lstrip("".join(STOPS))      # ". ngoài" -> " ngoài"
+            elif before[-1:] in STOPS and after[:1] in STOPS:
+                if before[-1] in ",;:" and after[0] in ".!?…":left=before[:-1]
+                else:right=after.lstrip("".join(STOPS)) # "Dạ. . Vâng" -> "Dạ. Vâng"
         if (not left or left[-1:].isspace()) and right[:1].isspace():right=right[1:]
         elif not right or right[:1] in ",.;:!?…":left=left.rstrip(" ")
         text=left+right
@@ -235,12 +244,15 @@ class Replace(QDialog):
         self.found.setPlaceholderText(say(e,"Câu chứa kết quả đang chọn"))
         box.addWidget(self.found)
         self.value=QLineEdit()
-        self.value.setPlaceholderText(say(e,"Thay bằng (để trống = xóa cụm từ)"))
+        self.value.setPlaceholderText(say(e,"Thay bằng (để trống = chỉ bỏ cụm từ đang tìm)"))
         self.single=btn("Thay một",self.one)
         self.all_checked=btn("Thay các dòng đã tích",self.apply,True)
         self.everything=btn("Thay tất cả trong phạm vi",self.apply_all)
-        self.erase=btn("Xóa cụm từ…",self.delete_phrase)
-        self.erase.setToolTip("Bỏ cụm từ đang tìm khỏi câu. Không xóa dòng, có xem trước và hỏi lại.")
+        # Only for TXT rules without a right side. A single phrase uses an empty replacement.
+        self.erase=btn(say(e,"Xóa cụm từ…"),self.delete_phrase)
+        self.erase.setToolTip("Bỏ các cụm từ không có vế phải trong danh sách TXT. Có hỏi lại.")
+        self.erase.hide()
+        self.batch.toggled.connect(self.erase.setVisible)
         row(box,label("Thay"),self.value,self.single,self.all_checked,self.everything)
         self.listing=QPlainTextEdit()
         self.listing.setPlaceholderText(say(e,"Mỗi dòng một cặp, ví dụ toup 123 = soup cua"))
@@ -293,7 +305,7 @@ class Replace(QDialog):
 
     def clear(self,*_):
         self.t.setRowCount(0)
-        self.results=[]   # (row ID, text after replacing every match)
+        self.results=[]   # (row ID, text after replacing every match, None when no words remain)
         self.hits=[]      # (index in results, start, end)
         self.cursor317=-1
         self.current=None
@@ -353,13 +365,11 @@ class Replace(QDialog):
             spans=[m for m in self.rx.finditer(old)]
             if not spans:continue
             new=self.rewritten(old,spans)
-            kept=new is None
-            if kept:new=old
             self.hits.extend((len(self.results),m.start(),m.end()) for m in spans)
             total+=len(spans)
             changes+=new!=old
             self.results.append((r["id"],new))
-            shown.append((str(self.place[r["id"]]+1),stamp(r["start"]),old,EMPTY if kept else new if new!=old else "—",str(len(spans))))
+            shown.append((str(self.place[r["id"]]+1),stamp(r["start"]),old,EMPTY if new is None else new if new!=old else "—",str(len(spans))))
         self.t.setRowCount(len(shown))
         for n,cells in enumerate(shown):
             for col,s in enumerate(cells):
@@ -375,7 +385,9 @@ class Replace(QDialog):
             self.note.setText("Không tìm thấy trong phạm vi đã chọn.")
         elif changes:
             effect="" if self.batch.isChecked() or self.value.text().strip() else (
-                " Thay bằng khoảng trắng." if self.value.text() else " Ô thay để trống: cụm từ sẽ bị xóa.")
+                " Thay bằng khoảng trắng." if self.value.text() else " Chỉ bỏ cụm từ đang tìm, giữ phần còn lại của câu.")
+            gone=sum(new is None for _,new in self.results)
+            if gone:effect+=f" {gone} dòng hết chữ sẽ bị xóa."
             self.note.setText(f"{total} vị trí • {len(self.results)} dòng • {changes} dòng sẽ đổi. Bỏ tích để giữ nguyên."+effect)
         else:
             self.note.setText(f"{total} vị trí • {len(self.results)} dòng. Nhập nội dung thay để bật các nút Thay.")
@@ -386,8 +398,13 @@ class Replace(QDialog):
         if self.batch.isChecked() or value.strip():
             for m in reversed(spans):old=old[:m.start()]+self.swap(m)+old[m.end():]
             return old
-        new=(spaced if value else without)(old,[m.span() for m in spans])
-        return new if any(c.isalnum() for c in new) else None
+        return self.remaining(old,(spaced if value else without)(old,[m.span() for m in spans]))
+
+    @staticmethod
+    def remaining(old,new):
+        """None when the removed text held the last words, so nothing is left to read."""
+        spoken=lambda s:any(c.isalnum() for c in s)
+        return None if not new.strip() or spoken(old) and not spoken(new) else new.strip()
 
     def swap(self,m):
         """A TXT rule with nothing after "=" leaves the text alone; only Delete phrase applies it."""
@@ -443,20 +460,18 @@ class Replace(QDialog):
             return
         n,a,b=self.hits[self.cursor317]
         rid=self.results[n][0]
-        old=self.rows[self.place[rid]]["text"]
+        place=self.place[rid]
+        old=self.rows[place]["text"]
         match=self.rx.match(old,a)
         if not match or match.end()!=b:return
         new=self.rewritten(old,[match])
-        if new is None:
-            self.note.setText("Câu sẽ trống nên được giữ nguyên. Muốn bỏ cả dòng, dùng Xóa trong bảng.")
-            return
-        if new==old:return
+        if new==old or not self.agreed({rid:new}):return
         unchecked=self.unchecked()
         if not self.commit({rid:new}):return
         self.preview()
         self.restore_checks(unchecked)
         # Resume beyond the inserted text, including when the replacement contains the key.
-        here=(self.place[rid],len(new)-len(old)+b)
+        here=(place,0 if new is None else len(new)-len(old)+b)
         for k,(row_,start,_) in enumerate(self.hits):
             if (self.place[self.results[row_][0]],start)>=here:
                 self.show_hit(k)
@@ -472,10 +487,12 @@ class Replace(QDialog):
         if self.agreed(ticked):self.commit(ticked)
 
     def agreed(self,changes):
-        """Removing text from many lines at once is confirmed; replacing it is not."""
-        if self.batch.isChecked() or self.value.text():return True
-        n=sum(new!=self.rows[self.place[rid]]["text"] for rid,new in changes.items())
-        return not n or self.e.m.ask(f"Ô thay đang trống. Xóa cụm từ khỏi {n} dòng?")
+        """Only the loss of whole lines is confirmed. Other edits are previewed and can be undone."""
+        n=sum(new is None for new in changes.values())
+        if n and n==len(self.rows):
+            self.note.setText("Mọi dòng sẽ hết chữ nên chưa thay gì. Bỏ tích dòng cần giữ.")
+            return False
+        return not n or self.e.m.ask(f"{n} dòng không còn chữ sau khi thay sẽ bị xóa. Tiếp tục?")
 
     def apply_all(self):
         if not self.results or not self.usable():return
@@ -484,38 +501,33 @@ class Replace(QDialog):
         if self.agreed(dict(self.results)):self.commit(dict(self.results))
 
     def delete_phrase(self):
-        """The only command that removes text. Whole lines are never removed or emptied."""
+        """Apply the TXT rules that have nothing after "="."""
         if not self.results or not self.usable():return
         ticked={rid for rid,_ in self.results}-self.unchecked()
-        changes,emptied={},0
+        changes={}
         for n,(rid,_) in enumerate(self.results):
             old=self.rows[self.place[rid]]["text"]
             spans=[(m.start(),m.end()) for m in self.rx.finditer(old) if not self.sub(m).strip()]
             if rid not in ticked or not spans:continue
-            new=without(old,spans)
-            if not any(c.isalnum() for c in new):
-                emptied+=1
-                self.t.item(n,3).setText(EMPTY)
-                continue
-            changes[rid]=new
-            self.t.item(n,3).setText(new)
-        kept=f" {emptied} dòng chỉ có cụm từ này sẽ được giữ nguyên." if emptied else ""
+            new=changes[rid]=self.remaining(old,without(old,spans))
+            self.t.item(n,3).setText(EMPTY if new is None else new)
         if not changes:
-            self.note.setText("Không có dòng nào để xóa cụm từ."+kept)
+            self.note.setText("Không có dòng nào để xóa cụm từ.")
             return
-        if not self.e.m.ask(f"Xóa cụm từ khỏi {len(changes)} dòng đã tích? Xem cột Sau thay thế."+kept):
+        if not self.e.m.ask(f"Bỏ cụm từ khỏi {len(changes)} dòng đã tích? Xem cột Sau thay thế.") or not self.agreed(changes):
             self.preview()
             return
         self.commit(changes)
 
     def commit(self,changes):
         texts={r["id"]:r["text"] for r in self.rows}
-        if any(not t.strip() for t in changes.values()):
+        if any(t is not None and not t.strip() for t in changes.values()):
             self.note.setText("Lời thoại sẽ trống. Bỏ tích dòng đó hoặc dùng Xóa.")
             return
         changes={rid:v for rid,v in changes.items() if v!=texts[rid]}
         if not changes:return
-        edited=[dict(r,text=changes[r["id"]],status="ocr") if r["id"] in changes else r for r in self.rows]
+        edited=[dict(r,text=changes[r["id"]],status="ocr") if r["id"] in changes else r
+                for r in self.rows if changes.get(r["id"],"") is not None]
         return self.write(edited,True,changes)
     def write(self,edited,changed,ids=()):
         if changed:
@@ -525,10 +537,11 @@ class Replace(QDialog):
         if not done:
             self.note.setText(self.e.m.status.text()+" • Bảng được giữ như trước, có thể thử lại.")
             return
+        gone=len(set(ids)-{r["id"] for r in edited})
         self.read_rows()
         self.changed=changed
         self.clear()
-        self.note.setText(f"Đã lưu thay đổi ở {len(ids)} dòng." if changed else "Đã hoàn tác.")
+        self.note.setText(f"Đã lưu thay đổi ở {len(ids)} dòng."+(f" Đã xóa {gone} dòng hết chữ." if gone else "") if changed else "Đã hoàn tác.")
         self.mark_hidden()
         return True
     def mark_hidden(self):
