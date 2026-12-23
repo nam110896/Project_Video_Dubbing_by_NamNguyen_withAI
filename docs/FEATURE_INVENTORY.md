@@ -41,3 +41,6 @@ Mốc đầu là phiên bản Git đầu tiên có bằng chứng cho nhóm, cá
 
 
 FEAT-004 · 3.1.6 · core/subtitle_detector.py gọi bộ lọc trước verify và verify_english. Tiếng Anh giữ chế độ bảo thủ, loại URL riêng khi bật lọc ở chế độ cân bằng hoặc sâu.
+
+
+3.1.7 · FEAT-004, FEAT-006, FEAT-007, FEAT-013, FEAT-023. Mã chính trong core/duplicates317.py, app/editor35.py, app/subtitle_editor_tab.py, app/review33.py, app/studio21.py và app/book_tab.py. Giữ cấu hình chuyên sâu, Thanh lọc, lọc chính xác/tích cực và đọc Anh cho sách. Người dùng yêu cầu bỏ các nút lọc link riêng, nhập không ID, MP4 nâng cao, dò model và Send to Editor ở tab OCR.

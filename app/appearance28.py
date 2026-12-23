@@ -39,6 +39,16 @@ QProgressBar {background:#deebf5;color:#132c40;text-align:center;border:0}
 QProgressBar::chunk {background:#56c6b2}
 """
 TEXT.update({"MP4 • Giọng AI nâng cao":"MP4 • Advanced AI voice","Rà Soát OCR":"Review OCR","Quét phụ đề + Thanh lọc":"Scan and clean subtitles"})
+TEXT.update({
+    "Cặp giống ≥70% cần duyệt":"Review pairs ≥70% similar",
+    "Tìm và thay thế…":"Find and replace…", "Tìm và thay thế":"Find and replace",
+    "Lọc nhanh theo lời thoại":"Filter dialogue", "Đang hiện / Tổng số dòng":"Visible / Total rows",
+    "Tìm tất cả":"Find all", "Tìm tiếp":"Find next", "Thay một":"Replace once",
+    "Thay tất cả đã tích":"Replace all checked", "Tìm kiếm":"Find", "Thay bằng":"Replace with",
+    "Ưu tiên giọng Anh cho đoạn EN trong sách":"Prefer the English voice for English passages",
+    "Tìm trước, sau đó chọn thay một vị trí hoặc các dòng đã tích.":"Find first, then replace one occurrence or all checked rows.",
+    "Đã đến cuối. Nhấn Tìm tiếp để bắt đầu lại.":"Reached the end. Select Find next to restart.",
+})
 def translate(s):
     if s in TEXT:return TEXT[s]
     s=s.replace("% + giọng 100%. Tự lưu âm thanh mỗi 5 phút phim và dùng lại khi xuất tiếp. Giữ hình H.264, HEVC hoặc AV1 khi tương thích.","% + 100% narration. Audio is cached every five minutes. Compatible H.264, HEVC and AV1 streams are copied.")

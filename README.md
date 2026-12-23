@@ -1,13 +1,23 @@
 # Video Dubber Pro — Vietnamese Subtitle AI Dubber
 
 **Tác giả:** Nam Nguyen  
-**Phiên bản mã nguồn:** 3.1.6 · Windows 10/11 64-bit · Tiếng Việt / English
+**Phiên bản mã nguồn:** 3.1.7 · Windows 10/11 64-bit · Tiếng Việt / English
 
 Ứng dụng desktop đọc phụ đề trực tiếp từ video, chỉnh sửa và dịch lời thoại, tạo giọng lồng tiếng bằng AI cục bộ, ghép MP4 và đọc sách. Dùng các chế độ offline khi đã cài đủ model. Không yêu cầu tài khoản Drive.
 
 ## Nâng cấp và bảo toàn tính năng
 
 [Prompt dùng lại](docs/UPDATE_PROMPT.md) · [Quy trình cập nhật](docs/UPDATE_PLAN.md) · [Các tính năng cần giữ](docs/FEATURE_INVENTORY.md) · [Kiểm thử](docs/TEST_MATRIX.md)
+
+## 3.1.7 · Biên tập và rà soát câu trùng
+
+Sao lưu dự án rồi đóng app 3.1.6 trước khi chạy bản cập nhật nhỏ. Giữ ID gốc trong dự án và TXT dùng cho AI. SRT xuất ra đánh số liên tục. Cột STT theo thứ tự thời gian, nên khi sắp xếp theo OCR hoặc ẩn dòng có thể thấy số không liền nhau. Khôi phục Timeline và bỏ lọc để xem đủ bảng.
+
+Trong Biên tập, mở **Tìm và thay thế…**, nhập từ, chọn phạm vi rồi bấm **Tìm tất cả**. Dùng **Tìm tiếp** để chọn từng vị trí trước khi **Thay một**. **Thay tất cả đã tích** áp dụng cho toàn bộ vị trí trong các dòng đã đánh dấu. Ô thay thế trống sẽ xóa cụm tìm được nếu câu vẫn còn nội dung. Có thể dùng danh sách TXT hoặc hoàn tác.
+
+Vào **Thanh lọc → Cân bằng → Xem trước thanh lọc**, bật gộp trùng. Kiểm tra **Chỉ dòng gộp** và **Cặp giống ≥70% cần duyệt**. Chọn dòng và **Dùng gợi ý đã chọn** nếu phù hợp. Bỏ tích để giữ các câu nguồn. Khi chạy tự động, app không tự áp dụng phần gợi ý chưa duyệt. Lượt cũ dùng cấu hình đã lưu.
+
+Đổi model ở **Cài đặt → AI chuyên sâu**. Cấu hình giọng Anh cho sách và cài Piper tại **Thử giọng**.
 
 ## 3.1.6 · Thanh lọc trước đối chiếu
 
@@ -41,7 +51,7 @@ Các lượt quét, Auto Process và dự án mới thêm vào hàng đợi dùn
 
 ## Cập nhật 3.1.2
 
-Đóng ứng dụng và chạy VietnameseSubtitleAIDubberPro_Update_3.1.2.exe trên bản 3.1.1 cài ở vị trí mặc định. Vào **Giọng AI → Tải và cài giọng Anh → Tải và cài tự động**. Ứng dụng tải Piper Lessac Medium (~63 MB), kiểm tra SHA-256 của model và thử tạo âm thanh. Chọn English và Piper cho video. Trong Đọc sách, chọn Piper cho các đoạn tiếng Anh. Nếu mạng bị chặn, bấm **Hướng dẫn và cài từ máy**. Có thể tải hai tệp trên máy khác rồi chép vào cùng thư mục. Cài trước khi chạy FIFO để hàng đợi không cần chờ thao tác.
+Đóng ứng dụng và chạy VietnameseSubtitleAIDubberPro_Update_3.1.2.exe trên bản 3.1.1 cài ở vị trí mặc định. Vào **Thử giọng → Tải và cài giọng Anh → Tải và cài tự động**. Ứng dụng tải Piper Lessac Medium (~63 MB), kiểm tra SHA-256 của model và thử tạo âm thanh. Chọn English và Piper cho video. Trong Đọc sách, chọn Piper cho các đoạn tiếng Anh. Nếu mạng bị chặn, bấm **Hướng dẫn và cài từ máy**. Có thể tải hai tệp trên máy khác rồi chép vào cùng thư mục. Cài trước khi chạy FIFO để hàng đợi không cần chờ thao tác.
 
     python packaging/delta312/build.py ../VideoDubberPro_Source_Code_3.1.1.zip Update312.exe
     python packaging/delta312/test.py ../VideoDubberPro_Source_Code_3.1.1.zip Update312.exe
@@ -187,15 +197,15 @@ py -3.12 packaging/assemble_from_full.py $base --base-sha256 $hash --seven $seve
 
 Đổi các đường dẫn công cụ nếu cài tại vị trí khác. Script xác minh checksum nền và model, ghép code hiện tại vào runtime, chạy NSIS rồi giải nén bộ cài để đối chiếu từng tệp. Kết quả:
 
-- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.1.6.exe`
-- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.1.6.sha256.txt`
+- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.1.7.exe`
+- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.1.7.sha256.txt`
 
 EXE vừa tạo có thể có SHA khác EXE phát hành vì nội dung/metadata build thay đổi. Test trên Windows trước khi phân phối. Nếu muốn rebuild chỉ từ dependency wheel mà không có bộ cài nền, cần cung cấp model, bin, notices và dựng launcher/runtime tương thích; các script PyInstaller/Inno Setup cũ chỉ để tham khảo, chưa xác minh cho clean build 3.0.2 và updater có thể không tương thích với launcher khác.
 
 ### 4.2 Gói cập nhật nhỏ (cho bản đã cài)
 
 ```powershell
-py -3.12 packaging/build_update_316.py --makensis "C:\Program Files (x86)\NSIS\makensis.exe" --source-zip
+py -3.12 packaging/build_update_317.py --makensis "C:\Program Files (x86)\NSIS\makensis.exe" --source-zip
 ```
 
 Kết quả ở `dist/`: Update EXE và ZIP mã nguồn đã track trong Git. Nếu dùng ZIP mã nguồn không có thư mục .git, bỏ tham số `--source-zip`. Update không thay thế Full Setup, không chứa runtime/model. Chỉ dùng với bản nền tương thích.

@@ -51,3 +51,6 @@ TEST NOT RUN · GUI Qt thực, Full Setup NSIS, Windows 10/11, dịch vụ có p
 ### Kiểm tra bảo toàn qua từng PR
 
 Chạy scripts/check_preservation.py --base BASE_SHA để đối chiếu ID và tên test đã có. Chạy scripts/check_features.py để kiểm thử hành vi, gồm test_frames316, test_preservation, test_split và test_portable của sách. Kiểm tra tên không phát hiện được mọi thay đổi trong thân test, vì vậy phải duyệt diff và xem kết quả chạy thật. Các test Qt và trường hợp thủ công vẫn cần kiểm tra riêng.
+
+
+3.1.7 · Chạy scripts/check_features.py. Với PySide6 6.8.3 dùng QT_QPA_PLATFORM=offscreen và python -m pytest --noconftest tests/test_editor317.py. Thử xuất SRT có ID thưa, hoàn tác gộp, thay theo vị trí, nút di chuyển và duyệt gợi ý. TEST NOT RUN · Windows thật, đối chiếu âm thanh gốc.

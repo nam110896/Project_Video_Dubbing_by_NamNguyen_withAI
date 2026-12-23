@@ -23,19 +23,15 @@ def install(m):
     m.editor.box.insertWidget(1, btn("Tiếp tục tạo giọng", m.resume_voice, True))
     m.editor.box.insertWidget(1, btn("PROCESS TO MP4", lambda: process(m), True))
     m.deep_model = combo([lab.q.NAME])
+    m.deep_model.setParent(m)
+    m.deep_model.hide()
     m.deep_model.setEditable(True)
     m.deep_last = None
     block = QWidget()
     layout = QVBoxLayout(block)
     row(
         layout,
-        m.deep_model,
-        btn("Dò model", m.lab.detect),
         btn("PROCESS PHỤ ĐỀ CHUYÊN SÂU", lambda: scan(m), True),
-    )
-    row(
-        layout,
-        btn("Send to Editor", lambda: send(m)),
         btn("Mở Raw / Cleaned / Final", lambda: open_files(m)),
     )
     m.ocr.box.insertWidget(m.ocr.box.count() - 1, block)
@@ -43,9 +39,6 @@ def install(m):
 
     m.options = Settings(m)
     m.audition = Audition(m)
-    m.editor.box.insertWidget(
-        2, btn("Cập nhật lời thoại không ID", m.editor.paste_text)
-    )
     m.workspace = Workspace(m)
     m.workspace.setParent(m)
     m.workspace.hide()
@@ -87,7 +80,7 @@ def scan(m):
         if steps["send"]:
             m.workspace.send(rows)
         else:
-            m.status.setText("Đã lưu kết quả. Nhấn Send to Editor khi sẵn sàng.")
+            m.status.setText("Đã lưu kết quả. Mở Raw / Cleaned / Final để xem hoặc nhập transcript trong Biên tập.")
 
     m.run(lambda j: deep.process(*args, j, names, steps), done,stage="deep")
 

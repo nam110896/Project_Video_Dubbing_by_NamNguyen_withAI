@@ -160,7 +160,7 @@ def snapshot314(mode="balanced", names="", root=ROOT):
         path=user_filters.DIRECTORY/name
         text=user_filters.load(path) if path.exists() else user_filters.DEFAULTS[i]
         lists.append([line.strip().casefold() if i else line.strip() for line in text.splitlines() if line.strip()])
-    return dict(cfg,pack=enriched(cfg['pack']),revision314=True,review315=True,preverify316=True,filters314=lists)
+    return dict(cfg,pack=enriched(cfg['pack']),revision314=True,review315=True,preverify316=True,pairs317=True,filters314=lists)
 
 
 def policy(m):
@@ -355,6 +355,9 @@ def analyze(rows, cfg, *, merge=True, noise=True, job=None, continuous_ocr=False
             elif len(u)>=8 and len(v)>=8 and SequenceMatcher(None,u,v,autojunk=False).ratio()>=.70:code="P016"
             else:continue
             b["flags"].append(f"{code} • Tương tự câu trước {stamp(x['start'])}; kiểm tra cùng lượt nói")
+    if merge and cfg.get("pairs317"):
+        from .duplicates317 import flag_pairs
+        flag_pairs(decisions)
     return decisions
 
 

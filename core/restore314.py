@@ -421,6 +421,9 @@ def restore(ds,cfg,merge,noise,job):
                 continue
         d['first314']=r
         out.append(d)
+    if merge and cfg.get("pairs317"):
+        from .duplicates317 import consolidate
+        out=consolidate(out, ranked, job)
     for d in out:
         d.pop('first314',None)
         d.pop('locked314',None)

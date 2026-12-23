@@ -335,7 +335,7 @@ def install(m):
     m.tabs.currentChanged.connect(nav.setCurrentIndex)
     header = m.centralWidget().layout().itemAt(0).layout()
     header.insertWidget(1, nav)
-    header.itemAt(0).widget().setText("Video Dubber Pro   •   3.1.6")
+    header.itemAt(0).widget().setText("Video Dubber Pro   •   3.1.7")
     header.setStretch(0, 3)
     header.setStretch(1, 2)
     for i in (2, 3, 4):

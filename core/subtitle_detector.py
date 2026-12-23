@@ -282,8 +282,8 @@ def scan(
         raise ValueError("Không thấy chữ. Chọn lại vùng hoặc tăng số mẫu mỗi giây.")
     if root:
         atomic(folder/cp.name,cp.read_text("utf8"))
-        srt(folder/cp.with_suffix(".srt").name,result)
-    srt(cp.with_suffix(".srt"), result)
+        srt(folder/cp.with_suffix(".srt").name,result,sequential=True)
+    srt(cp.with_suffix(".srt"), result, sequential=True)
     if hasattr(job, "created"):
         job.created(cp.with_suffix(".srt"))
     return (result, rows) if keep_raw else result
