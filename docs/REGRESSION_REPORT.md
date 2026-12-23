@@ -46,3 +46,8 @@ NEXT ACTION · Đối chiếu SHA mới với HISTORY.md trước khi mở rộn
 
 
 3.1.6 · Đã thử khôi phục từ checkpoint thô khi ngắt bước đối chiếu. Không sửa transcript cũ. Có thể quay lại bằng bản sao 3.1.5 và dữ liệu trước khi thử.
+
+
+3.1.7 · Mã nguồn từng dùng chung cột STT và ID, gộp thủ công đánh lại cả bảng. Thuật toán cũ còn bỏ sót nhóm OCR xen kẽ các biến thể. Dùng tests/test_similarity317.py và tests/test_editor317.py. Không coi mức 70% là bằng chứng đủ để xóa. Giữ dự án và bản cài 3.1.6 trước khi nâng cấp để quay lui.
+
+3.1.8 · Nền 3.1.7 (3c411fcc). Mẫu 305 câu từng chứa [Vai A] trong toàn bộ lời thoại. Đã đối chiếu nhập, lưu và xuất qua Qt offscreen, giữ đủ 305 câu và mốc. Đạt 55 unittest, 58 pytest và 6 Qt riêng. Chưa chạy Windows thật. Sao lưu dự án trước khi cập nhật. Đóng app và phục hồi bản sao 3.1.7 nếu cần quay lui.

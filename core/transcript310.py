@@ -46,25 +46,75 @@ def vtt(text):
         if body:rows.append(cue(sec(m[1]),sec(m[2]),body))
     return rows
 
-def parse(text,duration,path=None,original=None):
+def _blocks(text):
+    from .subtitle_manager import parse_blocks, extract_roles
+    if text.startswith('WEBVTT'):
+        raise ValueError('Chọn WebVTT cho tệp này.')
+    return extract_roles(parse_blocks(text, strict=True))
+
+
+def _inline(text, original):
+    from .no_ids import update
+    if re.search(r'-->.*\|\s*Vai [ABC]\s*\|\s*(GIU|XEM|BO)\s*\|',text,re.I):
+        raise ValueError('Chọn VietCheck cho kết quả AI.')
+    if '-->' not in text:
+        raise ValueError('Cần mốc bắt đầu --> kết thúc | lời thoại.')
+    return update(text, original)
+
+
+def _plain(text, original):
+    from .no_ids import update
+    if any(re.match(r'^\[?\d+:\d{2}\]?(?:\s|$)',line.strip()) for line in text.splitlines()):
+        raise ValueError('Có mốc thời gian. Chọn YouTube để nhập.')
+    if '-->' in text or any(re.match(r'^(?:WEBVTT|VIETCHECK-|BO\s*\||V6\s*\||\d+\s*\|)', line.strip(), re.I)
+                            for line in text.splitlines()):
+        raise ValueError('Chọn đúng loại phụ đề có mốc hoặc kết quả VietCheck có ID.')
+    return update(text, original)
+
+
+def _web(text):
+    if not text.startswith('WEBVTT') and not re.search(r'^'+CLOCK.replace('[.,]',r'\.')+r'\s*-->\s*'+CLOCK, text, re.M):
+        raise ValueError('Cần WebVTT có mốc thời gian.')
+    return vtt(text)
+
+
+def _youtube(text, duration):
+    if '-->' in text or text.startswith('WEBVTT') or not any(YT.match(line) for line in text.splitlines()):
+        raise ValueError('YouTube cần mốc như 0:12 trước lời thoại.')
+    return youtube(text, duration)
+
+
+def parse(text,duration,path=None,original=None,*,mode=None):
     text=text.lstrip('\ufeff').replace('\r\n','\n').replace('\r','\n').strip()
-    ext=Path(path).suffix.lower() if path else ''
-    if text.startswith('WEBVTT') or ext=='.vtt':
-        rows,kind=vtt(text),'WebVTT'
-    elif '-->' in text and not any('|' in l and '-->' in l for l in text.splitlines()):
-        if path and not Path(path).read_bytes().startswith((b"\xff\xfe",b"\xfe\xff")):rows=(read_srt if ext==".srt" else read_txt)(path)
+    if not text:
+        raise ValueError('Chưa có nội dung để nhập.')
+    # Automatic detection is reserved for older callers. The editor always sends a mode.
+    if mode is None:
+        ext=Path(path).suffix.lower() if path else ''
+        if text.startswith('WEBVTT') or ext=='.vtt':
+            mode='vtt'
+        elif '-->' in text:
+            mode='inline' if any('|' in l and '-->' in l for l in text.splitlines()) else ('srt' if ext=='.srt' else 'txt')
+        elif any(YT.match(l) for l in text.splitlines()):
+            mode='youtube'
         else:
-            import tempfile
-            with tempfile.TemporaryDirectory() as d:
-                p=Path(d)/'paste.txt'
-                p.write_text(text,encoding='utf8')
-                rows=read_txt(p)
-        kind='SRT' if ext=='.srt' else 'TXT'
-    elif any(YT.match(l) for l in text.splitlines()):
-        rows,kind=youtube(text,duration),'YouTube'
-    else:
-        from .no_ids import update
-        rows,kind=update(text,original or []),'VietDub'
+            from .no_ids import update
+            return finish(update(text,original or []),duration,'VietDub')
+    readers={
+        'srt': ('SRT', lambda: _blocks(text)),
+        'txt': ('TXT', lambda: _blocks(text)),
+        'vtt': ('WebVTT', lambda: _web(text)),
+        'youtube': ('YouTube', lambda: _youtube(text,duration)),
+        'inline': ('VietDub', lambda: _inline(text,original or [])),
+        'plain': ('VietDub', lambda: _plain(text,original or [])),
+    }
+    if mode not in readers:
+        raise ValueError('Chọn loại transcript.')
+    kind, reader = readers[mode]
+    return finish(reader(), duration, kind)
+
+
+def finish(rows,duration,kind):
     overlap=0
     for i,r in enumerate(rows):
         if i and rows[i-1]['start']>r['start']:raise ValueError('Timeline • '+str(i+1))

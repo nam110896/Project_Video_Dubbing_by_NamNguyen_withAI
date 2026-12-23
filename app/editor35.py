@@ -18,7 +18,7 @@ def install(e):
     h=e.table.horizontalHeader()
     h.setSectionsClickable(True)
     h.sectionClicked.connect(lambda col:sort_view(e,col))
-    row(e.box,e.limit35,e.percent35,btn("Khôi phục Timeline",lambda:sort_view(e,None)),btn("Tìm và thay thế • TXT",lambda:open_replace(e)))
+    row(e.box,e.limit35,e.percent35,btn("Khôi phục Timeline",lambda:sort_view(e,None)))
 
 def visible(e,i):
     limit=(101,50,70,80,90,e.percent35.value())[e.limit35.currentIndex()]
@@ -89,12 +89,16 @@ class Replace(QDialog):
         self.visible={i for i in range(len(self.rows)) if not e.table.isRowHidden(i)}
         box=QVBoxLayout(self)
         self.key=QLineEdit(e.find.text())
-        self.value=QLineEdit(e.repl.text())
+        self.value=QLineEdit()
         self.key.setPlaceholderText("Tìm kiếm")
         self.value.setPlaceholderText("Thay bằng")
         self.scope=combo(["Toàn bộ transcript","Dòng đang hiện","Dòng đã chọn"])
         if self.selected:self.scope.setCurrentIndex(2)
-        row(box,self.key,self.value,self.scope)
+        row(box,self.key,btn("Tìm tất cả",self.preview,True),btn("Tìm tiếp",self.next),self.scope)
+        self.single=btn("Thay một",self.one)
+        self.all_checked=btn("Thay tất cả đã tích",self.apply,True)
+        row(box,self.value,self.single,self.all_checked)
+        self.key.returnPressed.connect(self.next)
         self.case=QCheckBox("Phân biệt hoa thường")
         self.whole=QCheckBox("Nguyên từ")
         self.batch=QCheckBox("Dùng danh sách TXT")
@@ -104,24 +108,51 @@ class Replace(QDialog):
         self.listing.setMaximumHeight(92)
         box.addWidget(self.listing)
         if self.saved.is_file():self.listing.setPlainText(self.saved.read_text("utf-8-sig"))
-        row(box,btn("Nhập TXT",self.load),btn("Thêm cặp",self.append),btn("Lưu từ điển",self.save),btn("Xem trước",self.preview,True))
+        row(box,btn("Nhập TXT",self.load),btn("Thêm cặp",self.append),btn("Lưu từ điển",self.save))
         self.note=label("Xem trước để kiểm tra từng thay đổi.")
         box.addWidget(self.note)
         self.t=QTableWidget(0,4)
-        self.t.setHorizontalHeaderLabels(["Áp dụng","Bắt đầu","Bản gốc","Sau thay thế"])
+        self.t.setHorizontalHeaderLabels(["STT","Bắt đầu","Bản gốc","Sau thay thế"])
         self.t.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.t.horizontalHeader().setSectionResizeMode(2,QHeaderView.Stretch)
         self.t.horizontalHeader().setSectionResizeMode(3,QHeaderView.Stretch)
         box.addWidget(self.t)
-        row(box,btn("Tìm tiếp",self.next),btn("Thay một",self.one),btn("Hoàn tác",self.undo),btn("Đóng",self.reject),btn("Thay tất cả đã tích",self.apply,True))
+        row(box,btn("Hoàn tác",self.undo),btn("Đóng",self.reject))
+        self.t.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.t.cellClicked.connect(self.pick)
+        for button in self.findChildren(QPushButton):
+            button.setAutoDefault(False)
         self.original=self.rows
         self.changed=False
-        for signal in [self.key.textChanged,self.value.textChanged,self.listing.textChanged,self.scope.currentIndexChanged,self.case.toggled,self.whole.toggled,self.batch.toggled]:
+        for signal in [self.key.textChanged,self.listing.textChanged,self.scope.currentIndexChanged,self.case.toggled,self.whole.toggled,self.batch.toggled]:
             signal.connect(self.clear)
+        self.value.textChanged.connect(self.update_preview)
         self.clear()
+
+    def update_preview(self,*_):
+        if self.results and not self.batch.isChecked():
+            previous=self.cursor317
+            unchecked=self.unchecked()
+            self.preview()
+            self.restore_checks(unchecked)
+            if 0<=previous<len(self.hits):
+                self.show_hit(previous)
+
+    def unchecked(self):
+        return {i for n,(i,_) in enumerate(self.results) if self.t.item(n,0).checkState()!=Qt.Checked}
+
+    def restore_checks(self,unchecked):
+        for n,(i,_) in enumerate(self.results):
+            if i in unchecked:self.t.item(n,0).setCheckState(Qt.Unchecked)
+
     def clear(self,*_):
         self.t.setRowCount(0)
         self.results=[]
+        self.hits=[]
+        self.cursor317=-1
+        self.single.setEnabled(False)
+        self.all_checked.setEnabled(False)
+        self.note.setText("Tìm trước, sau đó chọn thay một vị trí hoặc các dòng đã tích.")
     def load(self):
         path=QFileDialog.getOpenFileName(self,"Nhập TXT","","TXT (*.txt)")[0]
         if path:
@@ -158,25 +189,60 @@ class Replace(QDialog):
             old=self.rows[i]["text"]
             new,count=self.rx.subn(self.sub,old)
             if not count:continue
+            self.hits.extend((len(self.results),m.start(),m.end()) for m in self.rx.finditer(old))
             total+=count
             self.results.append((i,new))
         self.t.setRowCount(len(self.results))
         for n,(i,new) in enumerate(self.results):
             r=self.rows[i]
-            for col,s in enumerate([str(r.get("id",i+1)),stamp(r["start"]),r["text"],new]):
+            for col,s in enumerate([str(i+1),stamp(r["start"]),r["text"],new]):
                 item=QTableWidgetItem(s)
                 item.setFlags(item.flags()&~Qt.ItemIsEditable)
                 if col==0:item.setCheckState(Qt.Checked)
                 self.t.setItem(n,col,item)
+        self.single.setEnabled(bool(total))
+        self.all_checked.setEnabled(bool(total))
         self.note.setText(f"{total} vị trí • {len(self.results)} dòng. Bỏ tích để giữ nguyên.")
+    def pick(self,n,col):
+        if self.hits:
+            self.show_hit(next(k for k,hit in enumerate(self.hits) if hit[0]==n))
+
+    def show_hit(self,k):
+        self.cursor317=k
+        n,a,b=self.hits[k]
+        i=self.results[n][0]
+        self.t.selectRow(n)
+        self.t.scrollToItem(self.t.item(n,2))
+        self.note.setText(f"{k+1}/{len(self.hits)}  •  STT {i+1}  •  {a+1}–{b}  •  {self.rows[i]['text'][a:b]}")
+
     def next(self):
-        if not self.results:self.preview()
-        if self.results:self.t.selectRow((self.t.currentRow()+1)%len(self.results))
+        if not self.hits:self.preview()
+        if self.hits:self.show_hit((self.cursor317+1)%len(self.hits))
+
     def one(self):
-        if not self.results:self.next();return
-        n=max(0,self.t.currentRow())
-        i,_=self.results[n]
-        self.commit({i:self.rx.sub(self.sub,self.rows[i]["text"],count=1)})
+        if not self.hits:
+            self.next()
+            return
+        if self.cursor317<0:self.show_hit(0)
+        n,a,b=self.hits[self.cursor317]
+        i=self.results[n][0]
+        old=self.rows[i]["text"]
+        match=self.rx.match(old,a)
+        if not match or match.end()!=b:return
+        replacement=self.sub(match)
+        unchecked=self.unchecked()
+        if not self.commit({i:old[:a]+replacement+old[b:]}):return
+        self.preview()
+        self.restore_checks(unchecked)
+        # Resume beyond the inserted text, including when the replacement contains the key.
+        for k,(row,start,_) in enumerate(self.hits):
+            if (self.results[row][0],start)>=(i,a+len(replacement)):
+                self.show_hit(k)
+                break
+        else:
+            self.single.setEnabled(False)
+            self.note.setText("Đã đến cuối. Nhấn Tìm tiếp để bắt đầu lại.")
+
     def apply(self):
         if not self.results:self.preview();return
         self.commit({i:new for n,(i,new) in enumerate(self.results) if self.t.item(n,0).checkState()==Qt.Checked})
@@ -187,7 +253,7 @@ class Replace(QDialog):
         changes={i:v for i,v in changes.items() if v!=self.rows[i]["text"]}
         if not changes:return
         edited=[dict(r,text=changes[i],status="ocr") if i in changes else r for i,r in enumerate(self.rows)]
-        self.write(edited,True)
+        return self.write(edited,True)
     def write(self,edited,changed):
         self.e.fill(edited)
         if not self.e.m.workspace.flush(True):
@@ -200,5 +266,6 @@ class Replace(QDialog):
         self.e.undo_button.setEnabled(changed)
         self.clear()
         self.note.setText("Đã lưu thay đổi." if changed else "Đã hoàn tác.")
+        return True
     def undo(self):
         if self.changed:self.write(self.original,False)

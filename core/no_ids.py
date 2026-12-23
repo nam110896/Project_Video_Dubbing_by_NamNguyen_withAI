@@ -11,6 +11,8 @@ def index_rows(rows):
     for i, r in enumerate(rows, 1):
         n = r.get("id")
         if type(n) != int or n <= last:
+            if type(n) == int:
+                r.setdefault("source_ids", [n])
             n = max(i, last + 1)
         r["id"] = last = n
     return rows

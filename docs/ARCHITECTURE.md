@@ -16,3 +16,8 @@ Phiên làm việc bắt đầu bằng bản ZIP 3.1.4 ngoài Git. Tạo thư m�
 
 
 3.1.6 · Hai đường gọi scan truyền bộ lọc trước đối chiếu từ cleaning302.frame_filter. Chỉ snapshot có preverify316 dùng thứ tự mới. checkpoint luôn chứa dòng thô. Trước khi đối chiếu, ghi báo cáo ocr hoặc before-ai. Dùng lại danh sách quyết định cho AI, không chạy lại bộ lọc trước AI lần hai.
+
+
+3.1.7 · ID gốc ở Qt.UserRole + 1, danh sách nguồn ở + 2, khóa BO ở UserRole. Dự án có metadata theo checksum. Xuất SRT bằng sequential=True. Snapshot pairs317 bật bổ sung sau restore314, trước đối chiếu video trong lượt 3.1.6 mới.
+
+3.1.8 · app/import310.py tách chọn loại, chuẩn bị và áp dụng. core/transcript310.py nhận mode cố định từ UI. core/subtitle_manager.py tách vai khỏi lời trong khối SRT/TXT. Bộ dò chỉ phục vụ lời gọi cũ.

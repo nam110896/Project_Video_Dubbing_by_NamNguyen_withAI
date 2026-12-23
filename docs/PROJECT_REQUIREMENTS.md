@@ -45,3 +45,8 @@ REQ-004 và REQ-033 · Giữ câu đa nghĩa khi thiếu căn cứ, tách hàng 
 
 
 REQ-004 · 3.1.6 · Với lượt đa khung mới có Thanh lọc, lọc xong trước khi lên lịch đọc lại. Không làm mất câu nghi thiếu dòng.
+
+
+3.1.7 · REQ-004, REQ-006, REQ-007, REQ-013, REQ-023. SRT hiển thị liên tục, không ghi lại ID gốc. Bảo toàn mốc khi đánh số. Gộp nhóm OCR phải hoàn tác được, gợi ý cần duyệt. Phân biệt tìm, thay một lần và thay hàng loạt.
+
+3.1.8 · REQ-007/008 · Chọn định dạng trước khi nhập hoặc dán. Tách nạp bảng khỏi sửa lời. Không dò sang loại khác khi lỗi.

@@ -19,7 +19,7 @@ def main():
             ["compileall", "-q", "app", "core", "config", "tts", "tests", "packaging", "scripts"],
             ["unittest", "-v", *SUITES],
             ["pytest", "--noconftest", "-q", "tests/test_cleaning302.py",
-             "tests/test_restore314.py", "tests/test_frames316.py", "tests/test_preservation.py",
+             "tests/test_restore314.py", "tests/test_frames316.py", "tests/test_similarity317.py", "tests/test_import318.py", "tests/test_preservation.py",
              "tests/test_book27.py::test_split", "tests/test_book27.py::test_portable", "-k", "not test_gui"],
         ):
             subprocess.run([sys.executable, "-m", *command], cwd=ROOT, env=env, check=True)

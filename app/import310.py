@@ -15,7 +15,7 @@ def preview(editor,rows,name,kind,overlap=0,apply=True):
         w=label(text);w.setTextFormat(Qt.PlainText);box.addWidget(w)
     t=QPlainTextEdit()
     t.setReadOnly(True)
-    t.setPlainText('\n'.join(f"{stamp(x['start'])} → {stamp(x['end'])}   {x['text']}" for x in rows))
+    t.setPlainText('\n'.join(f"{stamp(x['start'])} → {stamp(x['end'])}   [{x.get('speaker','A')}]   {x['text']}" for x in rows))
     box.addWidget(t)
     if kind=='Timeline':
         box.addWidget(btn('Đóng',d.reject))
@@ -72,51 +72,118 @@ def choose_range(editor,problem,name,duration):
     return ans,result
 
 
+# mode, extension, name, Vietnamese hint, English hint
+FORMATS = (
+    ('srt','srt','SRT','Phụ đề có mốc, có thể kèm [Vai A]','Timed captions with optional [Vai A]'),
+    ('txt','txt','TXT • VietDub','Mã số, mốc và lời thoại trên các dòng riêng','Number, time and dialogue on separate lines'),
+    ('vtt','vtt','WebVTT • Google Drive','Tệp .vtt đã tải về','Downloaded .vtt file'),
+    ('youtube','txt','YouTube','Mốc 0:12 và lời thoại','Timestamp 0:12 and dialogue'),
+    ('inline','txt','TXT • Timeline','Mỗi dòng một mốc bắt đầu --> kết thúc | lời thoại','One start --> end | dialogue per line'),
+    ('plain','txt','TXT','Một câu mỗi dòng theo thứ tự, không ID','One sentence per row in order, no IDs'),
+    ('vietcheck','txt','VietCheck','Kết quả AI theo ID, BO hoặc V6','AI results with IDs, BO or V6'),
+)
+
+
+def choose(editor,paste,old):
+    en = getattr(getattr(editor.m,'appearance',None),'en',False)
+    d = QDialog(editor)
+    d.setWindowTitle(('Paste transcript' if paste else 'Import transcript') if en else
+                     ('Dán transcript' if paste else 'Nhập Transcript'))
+    d.setMinimumWidth(520)
+    box = QVBoxLayout(d)
+    box.addWidget(label(Path(editor.m.video['path']).name))
+    for i,(key,ext,title,vi,eng) in enumerate(FORMATS):
+        if key=='srt':
+            box.addWidget(label('Replace table after preview' if en else 'Thay toàn bộ bảng sau khi xem trước'))
+        if key==('inline' if old else 'plain'):
+            box.addWidget(label('Edit existing rows • Keep timing' if en else 'Cập nhật bảng hiện có • Giữ mốc và vai'))
+        button=btn(title+'   ·   '+(eng if en else vi),lambda code=i+1:d.done(code))
+        button.setObjectName('import_'+key)
+        if key in ('plain','vietcheck') and not old:
+            button.setEnabled(False)
+            button.setToolTip('Requires existing rows' if en else 'Cần bảng thoại hiện có')
+        box.addWidget(button)
+    box.addWidget(btn('Cancel' if en else 'Hủy',d.reject))
+    answer=d.exec()
+    d.deleteLater()
+    return FORMATS[answer-1] if answer else None
+
+
 def load(editor,paste=False,path=''):
     m=editor.m
     duration=m.require()['duration']
-    if paste:
-        dialog=QDialog(editor)
-        dialog.setWindowTitle("YouTube / WebVTT / TXT")
-        dialog.resize(760,480)
-        layout=QVBoxLayout(dialog)
-        field=QPlainTextEdit()
-        field.setPlaceholderText("Ctrl + V")
-        layout.addWidget(field)
-        row(layout,btn("Dán transcript",field.paste),btn("Hủy",dialog.reject),btn("Nhập Transcript",dialog.accept,True))
-        ok=dialog.exec()
-        text=field.toPlainText()
-        dialog.deleteLater()
-        if not ok:return False
-        name='Clipboard.vtt' if text.lstrip().startswith('WEBVTT') else 'Clipboard.txt'
-    else:
-        path=path or QFileDialog.getOpenFileName(editor,'Transcript','','Auto (*.txt *.srt *.vtt);;WebVTT (*.vtt);;YouTube / VietDub (*.txt);;SRT (*.srt)')[0]
-        if not path:return False
-        raw=Path(path).read_bytes()
-        text=raw.decode('utf16' if raw.startswith((b'\xff\xfe',b'\xfe\xff')) else 'utf-8-sig')
-        name=Path(path).name
     old=editor.rows()
+    en=getattr(getattr(m,'appearance',None),'en',False)
+    draft=''
+    while True:
+        spec=choose(editor,paste,old)
+        if not spec:return False
+        mode,ext,title,vi,eng=spec
+        if paste:
+            dialog=QDialog(editor)
+            dialog.setWindowTitle(title)
+            dialog.resize(760,480)
+            layout=QVBoxLayout(dialog)
+            layout.addWidget(label(eng if en else vi))
+            field=QPlainTextEdit()
+            field.setPlaceholderText("Ctrl + V")
+            field.setPlainText(draft)
+            layout.addWidget(field)
+            row(layout,btn("Paste" if en else "Dán transcript",field.paste),
+                btn("Cancel" if en else "Hủy",dialog.reject),
+                btn("Preview" if en else "Xem trước",dialog.accept,True))
+            ok=dialog.exec()
+            draft=text=field.toPlainText()
+            dialog.deleteLater()
+            if not ok:return False
+            name='Clipboard.'+ext
+        else:
+            path=path or QFileDialog.getOpenFileName(editor,title,'',f'{title} (*.{ext})')[0]
+            if not path:return False
+            name=Path(path).name
+        try:
+            if not paste:
+                raw=Path(path).read_bytes()
+                text=raw.decode('utf16' if raw.startswith((b'\xff\xfe',b'\xfe\xff')) else 'utf-8-sig')
+            result=prepare(editor,old,duration,mode,text,name)
+        except (ValueError,OSError) as exc:
+            QMessageBox.warning(editor,title,name+'\n'+str(exc))
+            result=2
+        if result==2:
+            path=''
+            continue
+        if not result:return False
+        return apply_import(editor,old,name,text,*result)
+
+
+def prepare(editor,old,duration,mode,text,name):
     offset=0
-    from .chat_txt import is_result,parse
-    if text.lstrip().startswith(('MÃ YÊU CẦU','YÊU CẦU VIETCHECK V6')):raise ValueError('Cần kết quả VietCheck.')
-    if is_result(text.lstrip()):
+    groups=None
+    if text.lstrip().startswith(('MÃ YÊU CẦU','YÊU CẦU VIETCHECK V6')):
+        raise ValueError('Cần kết quả VietCheck.')
+    if mode=='vietcheck':
+        from .chat_txt import parse
         tr.validate(old,duration)
         groups=parse(old,text)
         rows=[r for _,r in groups if r]
         kind,overlap='VietCheck',0
     else:
         try:
-            rows,kind,overlap=tr.parse(text,duration,path,old)
+            rows,kind,overlap=tr.parse(text,duration,original=old,mode=mode)
         except tr.OutsideVideo as problem:
             answer,result=choose_range(editor,problem,name,duration)
-            if answer==2:return load(editor)
+            if answer==2:return 2
             if answer!=1 or not result:return False
             rows,offset=result
             kind,overlap=problem.kind,problem.overlap
     if not rows:raise ValueError("Chưa có transcript.")
     answer=preview(editor,rows,name,kind,overlap)
-    if answer==2:return load(editor)
-    if not answer:return False
+    if answer!=1:return answer
+    return rows,kind,offset,groups
+
+
+def apply_import(editor,old,name,text,rows,kind,offset,groups):
+    m=editor.m
     tr.archive(m,old,'before_import')
     if kind=='VietCheck':
         if not editor.suggest(old,groups,'VietCheck TXT • '+name):return False

@@ -66,13 +66,6 @@ class Editor(Page):
         )
         row(
             self.box,
-            btn("Lọc link và chữ rác", self.remove_noise, True),
-            label(
-                "Lọc nhanh trên máy • Dùng AI miễn phí để xét thêm câu vô nghĩa theo ngữ cảnh."
-            ),
-        )
-        row(
-            self.box,
             btn("Lọc chính xác", lambda: self.apply_rules(0)),
             btn("Lọc tích cực", lambda: self.apply_rules(1)),
             btn("Sửa tệp lọc", self.edit_rules),
@@ -105,10 +98,9 @@ class Editor(Page):
         self.clean_button.setStyleSheet("QPushButton{background:#148044;color:white;font-weight:bold} QPushButton:hover{background:#169552}")
         row(self.box, self.clean_button, btn("Rà Soát OCR",self.yellow_review),self.extend)
         self.find = QLineEdit()
-        self.find.setPlaceholderText("Tìm trong phụ đề")
-        self.repl = QLineEdit()
-        self.repl.setPlaceholderText("Thay bằng")
-        row(self.box, self.find, self.repl, btn("Xem trước thay thế", self.replace))
+        self.find.setPlaceholderText("Lọc nhanh theo lời thoại")
+        self.find.setClearButtonEnabled(True)
+        row(self.box, self.find, btn("Tìm và thay thế…", self.replace))
         self.find.textChanged.connect(self.search)
         t = self.table = SubtitleTable(0, 7)
         t.setSelectionMode(QAbstractItemView.ExtendedSelection)
@@ -132,13 +124,15 @@ class Editor(Page):
         t.setSelectionBehavior(QAbstractItemView.SelectRows)
         t.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
         t.horizontalHeader().setMinimumSectionSize(35)
-        for k, w in enumerate([38, 112, 112, 170, 54, 55, 97]):
+        for k, w in enumerate([60, 112, 112, 170, 54, 55, 97]):
             t.setColumnWidth(k, w)
         t.setMinimumHeight(230)
         from .editor35 import install
         install(self)
         t.itemChanged.connect(self.changed)
         t.itemSelectionChanged.connect(self.selection_changed)
+        self.total317 = label("0 / 0")
+        row(self.box, label("Đang hiện / Tổng số dòng"), self.total317)
         self.box.addWidget(t, 1)
         row(
             self.box,
@@ -166,7 +160,6 @@ class Editor(Page):
             btn("Lưu dự án", m.save),
             btn("Tạo giọng AI", lambda: m.generate(False), True),
             btn("Tạo thẳng MP4", lambda: m.generate(False, direct_mp4=True), True),
-            btn("MP4 • Giọng AI nâng cao",self.advanced_mp4),
         )
         self.box.addWidget(
             label(
@@ -452,7 +445,7 @@ class Editor(Page):
         for i, r in enumerate(rows):
             for k, s in enumerate(
                 [
-                    str(r.get("id", i + 1)),
+                    str(i + 1),
                     stamp(r["start"]),
                     stamp(r["end"]),
                     r["text"],
@@ -470,6 +463,10 @@ class Editor(Page):
                     item.setToolTip(
                         f"Mốc gốc {stamp(a)} – {stamp(b)} • {r['pace']:.2f}×"
                     )
+                if k == 0:
+                    item.setData(Qt.UserRole + 1, r["id"])
+                    if r.get("source_ids"):
+                        item.setData(Qt.UserRole + 2, r["source_ids"])
                 if k == 0 and r.get("bo_locked"):
                     item.setData(
                         Qt.UserRole,
@@ -503,7 +500,10 @@ class Editor(Page):
                 role,
                 status == "Đã duyệt",
             )
-            r["id"] = int(t.item(i, 0).text())
+            r["id"] = t.item(i, 0).data(Qt.UserRole + 1)
+            sources = t.item(i, 0).data(Qt.UserRole + 2)
+            if sources:
+                r["source_ids"] = sources
             if status.startswith("Needs Review"):
                 r["review"] = status
             r["original"] = t.item(i, 3).toolTip()
@@ -550,6 +550,10 @@ class Editor(Page):
                 not in self.table.item(i, 3).text().casefold() or not visible(self,i),
             )
 
+        total = self.table.rowCount()
+        shown = sum(not self.table.isRowHidden(i) for i in range(total))
+        self.total317.setText(f"{shown} / {total}")
+
     def replace(self):
         from .editor35 import open_replace
         open_replace(self)
@@ -572,17 +576,13 @@ class Editor(Page):
         d = self.m.require()["duration"]
         a = min(self.m.now(), max(0, d - 0.1))
         rows = self.rows() + [cue(a, min(d, a + 3), "Lời thoại")]
-        self.fill(
-            [
-                dict(x, id=k)
-                for k, x in enumerate(sorted(rows, key=lambda r: r["start"]), 1)
-            ]
-        )
+        self.fill(sorted(rows, key=lambda r: r["start"]))
 
     def modify(self, mode):
         rows = self.rows()
         i = self.index()
-        ids = self.selected() or [i]
+        previous = rows.copy()
+        ids = sorted(self.selected()) or [i]
         if mode == "merge":
             if len(ids) == 1:
                 if self.order35 or self.find.text() or self.limit35.currentIndex():
@@ -599,6 +599,8 @@ class Editor(Page):
                 group[0]["speaker"],
             )
             r["original"] = " ".join(x["original"] for x in group)
+            r["id"] = group[0]["id"]
+            r["source_ids"] = [n for x in group for n in x.get("source_ids", [x["id"]])]
             rows[ids[0] : ids[-1] + 1] = [r]
         else:
             r = rows[i]
@@ -615,7 +617,9 @@ class Editor(Page):
                 dict(r, end=mid, text=" ".join(words[:n]), status="ocr"),
                 dict(r, start=mid, text=" ".join(words[n:]), status="ocr"),
             ]
-        self.fill([dict(x, id=k) for k, x in enumerate(rows, 1)])
+        self.fill(rows)
+        self.snapshot = previous
+        self.undo_button.setEnabled(True)
 
     def approve(self, all_rows):
         if all_rows and not self.m.ask(
@@ -673,6 +677,6 @@ class Editor(Page):
         )[0]
         if p and p.lower().endswith(".srt"):
             store.fresh(p)
-            srt(p, rows)
+            srt(p, rows, sequential=True)
             store.remember(p)
             self.m.status.setText(f"Đã xuất {len(rows)} dòng • {Path(p).name}")

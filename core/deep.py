@@ -21,7 +21,7 @@ def process(
 
     def save(name, rows):
         transcript_txt(work / (film + "_" + name + ".txt"), rows)
-        srt(work / (film + "_" + name + ".srt"), rows)
+        srt(work / (film + "_" + name + ".srt"), rows, sequential=True)
 
     j.report(0, "Quét phụ đề")
     result, raw = scan(

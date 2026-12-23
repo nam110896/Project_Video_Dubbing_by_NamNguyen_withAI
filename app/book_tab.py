@@ -76,11 +76,11 @@ class Book(Page):
         self.english=combo(reader.ENGLISH)
         self.shared.hide()
         row(self.box,self.summary,btn("Mở Giọng AI",lambda:m.tabs.setCurrentIndex(3)))
-        m.studio.box.insertLayout(1, enrow:=QHBoxLayout())
+        m.audition.box.insertLayout(1, enrow:=QHBoxLayout())
         for control in (label("Giọng Anh • Đọc sách"),self.english,btn("Tải và cài giọng Anh",self.install_en,True)):enrow.addWidget(control)
         self.native=QCheckBox("Ưu tiên giọng Anh cho đoạn EN trong sách")
         self.native.toggled.connect(self.changed)
-        m.studio.box.insertWidget(2,self.native)
+        m.audition.box.insertWidget(2,self.native)
         self.independent=Page(m)
         self.box.addWidget(self.independent)
         self.backend = combo(list(book.BACKENDS))
@@ -179,7 +179,7 @@ class Book(Page):
 
     def install_en(self, select=True):
         if getattr(self.m,"background30",False):
-            raise ValueError("Piper English • Giọng AI → Tải và cài giọng Anh • Retry")
+            raise ValueError("Piper English • Thử giọng → Tải và cài giọng Anh • Retry")
         from .english312 import EnglishVoice
         if not EnglishVoice(self).exec():
             return False
