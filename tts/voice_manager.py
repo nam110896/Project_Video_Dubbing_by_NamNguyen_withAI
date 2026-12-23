@@ -1,6 +1,6 @@
 from .multi import Nano, Edge, EdgeError, VIE, EDGE
 from .compatible import LoopbackSpeech
-from .tts_cache import valid
+from .tts_cache import valid, spoken
 from core.feedback14 import reason
 from .local_tts import Local
 from .google_tts import Google
@@ -64,7 +64,7 @@ def generate(tasks, secret, job, stats, allowed, retry_keys=None):
                         stats["retried"] += 1
                         retry_keys.remove(p)
                 engine.speak(text, opts, tmp)
-                if not valid(tmp):
+                if not spoken(tmp, text):
                     raise ValueError("Không có âm thanh.")
                 if getattr(job, "regenerate", False) and p.exists():
                     import shutil
@@ -156,7 +156,7 @@ def generate_parallel(tasks,job,stats,allowed,retry_keys=None):
         tmp=p.with_name(uuid.uuid4().hex+".wav")
         try:
             local.engine.speak(text,opts,tmp)
-            if not valid(tmp):
+            if not spoken(tmp, text):
                 raise ValueError("Không có âm thanh")
             tmp.replace(p)
             return len(text)
