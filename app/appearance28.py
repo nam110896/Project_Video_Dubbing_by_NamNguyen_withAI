@@ -60,24 +60,27 @@ TEXT.update({
     "Về thứ tự thời gian":"Back to time order", "Nhập từ cần tìm.":"Enter text to find.",
     "Tất cả OCR":"All OCR", "Dưới 50%":"Below 50%", "Dưới 70%":"Below 70%", "Dưới 80%":"Below 80%", "Dưới 90%":"Below 90%", "Tùy chỉnh":"Custom",
     "Không tìm thấy trong phạm vi đã chọn.":"No match in the selected scope.",
-    "Thay bằng (để trống = xóa cụm từ)":"Replace with (empty = delete phrase)",
-    "Câu sẽ trống nên được giữ nguyên. Muốn bỏ cả dòng, dùng Xóa trong bảng.":"The line would be empty, so it was kept. To remove a whole line, use Delete in the table.",
+    "Thay bằng (để trống = chỉ bỏ cụm từ đang tìm)":"Replace with (empty = remove only the phrase)",
+    "Mọi dòng sẽ hết chữ nên chưa thay gì. Bỏ tích dòng cần giữ.":"Every row would be empty, so nothing was changed. Uncheck the rows to keep.",
     "Điểm giống / Thời gian / Lý do":"Similarity / Time / Reason", "Tích / bỏ tích":"Check / uncheck",
 })
 EDITOR=[(re.compile(a),b) for a,b in (
     (r"^Đang lọc: ","Filtered by: "),
     (r"^Đã sửa, (\d+) dòng đang bị ẩn bởi bộ lọc$",r"Edited, \1 rows hidden by the filter"),
     (r"^Đã lưu thay đổi ở (\d+) dòng\.$",r"Saved changes in \1 rows."),
-    (r"^(\d+) vị trí • (\d+) dòng • (\d+) dòng sẽ đổi\. Bỏ tích để giữ nguyên\.$",r"\1 matches • \2 rows • \3 rows will change. Uncheck to keep."),
-    (r"^(\d+) vị trí • (\d+) dòng • (\d+) dòng sẽ đổi\. Bỏ tích để giữ nguyên\. Thay bằng khoảng trắng\.$",r"\1 matches • \2 rows • \3 rows will change. Uncheck to keep. Replacing with a space."),
-    (r"^(\d+) vị trí • (\d+) dòng • (\d+) dòng sẽ đổi\. Bỏ tích để giữ nguyên\. Ô thay để trống: cụm từ sẽ bị xóa\.$",r"\1 matches • \2 rows • \3 rows will change. Uncheck to keep. The replacement is empty, so the phrase will be deleted."),
-    (r"^Ô thay đang trống\. Xóa cụm từ khỏi (\d+) dòng\?$",r"The replacement is empty. Delete the phrase from \1 rows?"),
+    (r"^Đã lưu thay đổi ở (\d+) dòng\. Đã xóa (\d+) dòng hết chữ\.$",r"Saved changes in \1 rows. Deleted \2 empty rows."),
+    (r"^(\d+) vị trí • (\d+) dòng • (\d+) dòng sẽ đổi\. Bỏ tích để giữ nguyên\.",r"\1 matches • \2 rows • \3 rows will change. Uncheck to keep."),
+    (r"(?<=keep\.) Chỉ bỏ cụm từ đang tìm, giữ phần còn lại của câu\."," Removes only the phrase and keeps the rest of the line."),
+    (r"(?<=keep\.) Thay bằng khoảng trắng\."," Replacing with a space."),
+    (r"(?<=\.) (\d+) dòng hết chữ sẽ bị xóa\.$",r" \1 rows with no words left will be deleted."),
+    (r"^(\d+) dòng không còn chữ sau khi thay sẽ bị xóa\. Tiếp tục\?$",r"\1 rows have no words left after replacing and will be deleted. Continue?"),
     (r"^(\d+) mục hiển thị • (\d+) dòng ban đầu • (\d+) thay đổi • (\d+) cần duyệt \(nhấp tiêu đề Áp dụng để đưa lên đầu\)$",r"\1 shown • \2 original rows • \3 changes • \4 need review (click the Apply header to bring them to the top)"),
     (r"^(\d+) vị trí • (\d+) dòng\. Nhập nội dung thay để bật các nút Thay\.$",r"\1 matches • \2 rows. Enter a replacement to enable the Replace buttons."))]
 def known(s):
     """Editor messages that contain numbers."""
-    for pattern,new in EDITOR:
-        if pattern.search(s):return pattern.sub(new,s)
+    out=s
+    for pattern,new in EDITOR:out=pattern.sub(new,out)
+    return out if out!=s else None
 
 def translate(s):
     if s in TEXT:return TEXT[s]

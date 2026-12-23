@@ -397,3 +397,5 @@ Kết quả test ghi theo cả tệp; một tệp có thể kiểm nhiều chứ
 3.1.10 · FEAT-004, FEAT-006, FEAT-033. Mã chính trong core/duplicates3110.py, app/editor35.py, app/review33.py, app/subtitle_editor_tab.py. Người dùng yêu cầu bỏ nút Khôi phục Timeline và hộp lọc OCR khỏi hàng công cụ ngày 23/12/2026; thay bằng tiêu đề STT / Bắt đầu và menu tiêu đề OCR. Test: test_cleaning3110, test_replace3110 (đạt trên Linux).
 
 3.1.11 · FEAT-006, FEAT-033. Replace.rewritten trong app/editor35.py; Details.sort, rank trong app/review33.py. Test: test_replace3110 (đạt trên Linux).
+
+3.1.12 · FEAT-006. without, Replace.remaining, agreed, commit trong app/editor35.py. Test: test_replace3110 (đạt trên Linux).

@@ -113,15 +113,14 @@ def test_find_does_not_edit(film):
     assert d.cursor317 == 2
     d.next()
     assert d.cursor317 == 0 and "3 vị trí • 2 dòng" not in words(e)
-    assert not any(b.isEnabled() for b in (d.single, d.all_checked, d.everything))
-    assert e.rows() == before
+    assert e.rows() == before  # an empty replacement is allowed since 3.1.11, but Find never applies it
     d.reject()
     assert e.rows() == before
 
 
 @pytest.mark.parametrize("value", ["", "   ", "\t"])
 def test_blank_replacement_never_deletes(film, value):
-    """Never silently and never a whole line. Nam asked for "" and " " on 2026-12-23 (3.1.11)."""
+    """Only the phrase goes. A row is deleted only when no words remain, and only after asking (3.1.12)."""
     app, w = film
     e = w.editor
     before = fill(e, SOUP, "toup 123", "toup 123!")
@@ -129,19 +128,27 @@ def test_blank_replacement_never_deletes(film, value):
     w.ask = lambda text: asked.append(text) or False
     d = dialog(e, "toup 123", value)
     assert e.rows() == before  # finding alone changes nothing
-    assert ("cụm từ sẽ bị xóa" if value == "" else "khoảng trắng") in d.note.text()
+    assert ("Chỉ bỏ cụm từ" if value == "" else "khoảng trắng") in d.note.text()
+    assert "2 dòng hết chữ sẽ bị xóa" in d.note.text()
     assert d.t.item(0, 3).text() == "Hôm nay tôi ăn ở nhà."
-    assert d.t.item(1, 3).text() == d.t.item(2, 3).text() == "(giữ nguyên, câu sẽ trống)"
+    assert d.t.item(1, 3).text() == d.t.item(2, 3).text() == "(hết chữ, dòng sẽ bị xóa)"
     d.apply()
-    if value == "":
-        d.apply_all()
-        assert e.rows() == before and len(asked) == 2 and "1 dòng" in asked[0]
-        w.ask = lambda text: True
-        d.apply_all()
-    assert words(e) == ["Hôm nay tôi ăn ở nhà.", "toup 123", "toup 123!"]
+    d.apply_all()
+    assert e.rows() == before and len(asked) == 2 and asked[0].startswith("2 dòng không còn chữ")
+    # Unticked rows stay, and nothing needs asking when no row is lost.
+    d.t.item(1, 0).setCheckState(Qt.Unchecked)
+    d.t.item(2, 0).setCheckState(Qt.Unchecked)
+    d.apply()
+    assert len(asked) == 2 and words(e) == ["Hôm nay tôi ăn ở nhà.", "toup 123", "toup 123!"]
     d.undo()
     assert e.rows() == before
+    w.ask = lambda text: True
     d.preview()
+    d.apply()
+    assert words(e) == ["Hôm nay tôi ăn ở nhà."] == [r["text"] for r in saved(w)]
+    assert "Đã xóa 2 dòng hết chữ" in d.note.text() and e.rows()[0]["id"] == before[0]["id"]
+    d.undo()
+    assert e.rows() == before
     for key in ("", "  "):
         d.key.setText(key)
         d.preview()
@@ -149,9 +156,15 @@ def test_blank_replacement_never_deletes(film, value):
 
 
 @pytest.mark.parametrize("line, key, space, empty", [
+    ("Đi hầu hạ phi tần khác. ngoài Ngọc Diệp nương nương sao?", "Đi hầu hạ phi tần khác",
+     "ngoài Ngọc Diệp nương nương sao?", "ngoài Ngọc Diệp nương nương sao?"),
     ("mưa-gió", "-", "mưa gió", "mưagió"),
     ("a - b - c", "-", "a b c", "a b c"),
     ("Ăn toup, rồi về.", "toup", "Ăn, rồi về.", "Ăn, rồi về."),
+    ("Dạ. Đi đi. Vâng.", "Đi đi", "Dạ. Vâng.", "Dạ. Vâng."),
+    ("Dạ, toup.", "toup", "Dạ.", "Dạ."),
+    ("Vâng, toup, đi thôi!", "toup", "Vâng, đi thôi!", "Vâng, đi thôi!"),
+    ("-...Đi đi", "-", "...Đi đi", "...Đi đi"),
     ("toup toup ngon toup", "toup", "ngon", "ngon"),
     ("“toup” ngon", "toup", "“ ” ngon", "“” ngon"),
     ("mệt_quá_rồi", "_", "mệt quá rồi", "mệtquárồi")])
@@ -173,38 +186,59 @@ def test_space_and_empty_replacements(film, line, key, space, empty):
 
 
 def test_one_blank_replacement_keeps_a_line_that_would_be_empty(film):
+    """It is kept unless the person agrees to delete it; then the search goes on from the next row."""
     app, w = film
     e = w.editor
     before = fill(e, "toup", "ăn toup")
     d = dialog(e, "toup", "")
+    w.ask = lambda text: False
     d.next()
     d.one()
-    assert e.rows() == before and "giữ nguyên" in d.note.text()
-    d.next()
+    assert e.rows() == before
+    w.ask = lambda text: True
     d.one()
-    assert words(e) == ["toup", "ăn"]
+    assert words(e) == ["ăn toup"] and d.cursor317 == 0
+    d.one()
+    assert words(e) == ["ăn"]
+    fill(e, "toup", "toup!")
+    d = dialog(e, "toup", "")
+    d.apply_all()  # never the whole transcript
+    assert words(e) == ["toup", "toup!"] and "Mọi dòng sẽ hết chữ" in d.note.text()
 
 
 def test_delete_phrase_is_separate_and_confirmed(film):
+    """TXT rules without a right side: replacing ignores them, the separate button applies them."""
     app, w = film
     e = w.editor
     before = fill(e, SOUP, "toup 123", "Ăn toup 123.")
     d = dialog(e, "toup 123")
+    assert d.erase.isHidden()
+    d.listing.setPlainText("toup 123 =\nHôm nay = Hôm qua")
+    d.batch.setChecked(True)
+    assert not d.erase.isHidden()
+    d.preview()
     asked = []
     w.ask = lambda text: asked.append(text) or False
     d.delete_phrase()
-    assert e.rows() == before and "2 dòng" in asked[0] and "giữ nguyên" in asked[0]
+    assert e.rows() == before and "3 dòng" in asked[0]
+    d.apply()
+    assert words(e) == ["Hôm qua tôi ăn toup 123 ở nhà.", "toup 123", "Ăn toup 123."]
     w.ask = lambda text: True
+    d.preview()
     d.delete_phrase()
-    assert words(e) == ["Hôm nay tôi ăn ở nhà.", "toup 123", "Ăn."]
+    assert words(e) == ["Hôm qua tôi ăn ở nhà.", "Ăn."]
     d.undo()
     assert e.rows() == before
-    # A TXT pair without a right side is a deletion too, so replacing ignores it.
-    d.listing.setPlainText("toup 123 =\nHôm nay = Hôm qua")
-    d.batch.setChecked(True)
-    d.preview()
-    d.apply()
-    assert words(e)[0] == "Hôm qua tôi ăn toup 123 ở nhà."
+
+
+def test_replace_messages_in_english(film):
+    from app.appearance28 import known
+    app, w = film
+    e = w.editor
+    fill(e, SOUP, "toup 123", "Câu khác.")
+    for value in ("", " "):
+        text = known(dialog(e, "toup 123", value).note.text())
+        assert "1 rows with no words left will be deleted." in text and "dòng" not in text and "Thay" not in text
 
 
 def test_one_match_at_a_time(film):

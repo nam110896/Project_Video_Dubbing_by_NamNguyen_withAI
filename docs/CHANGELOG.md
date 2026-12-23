@@ -83,3 +83,9 @@ Chưa phát hành · Bộ đệm căn tốc độ thoại theo nội dung âm th
 - Tìm và thay thế: ô thay để trống xóa cụm từ, ô thay chỉ có dấu cách thay bằng một khoảng trắng. Không để lại hai dấu cách liền nhau. Xóa nhiều dòng phải xác nhận; câu sẽ trống được giữ nguyên và ghi rõ; vẫn hoàn tác được. Thay cho quy tắc 3.1.10 (khóa nút khi ô thay trống) theo yêu cầu của Nam ngày 23/12/2026.
 - Cặp TXT không có vế phải vẫn chỉ được áp dụng qua Xóa cụm từ.
 - Xem trước thanh lọc: nhấp tiêu đề cột để sắp xếp theo Áp dụng, STT, Bắt đầu, Vai, OCR, Điểm giống. Cột Áp dụng đưa dòng cần duyệt lên đầu, in đậm; dòng ghi chú có số dòng cần duyệt. Kết quả lưu luôn theo thời gian.
+
+## 3.1.12 — Thay bằng ô trống chỉ bỏ cụm từ
+
+- Ô thay để trống chỉ bỏ cụm từ đang tìm. Dấu câu và dấu cách bị thừa ngay chỗ vừa bỏ cũng được dọn: "Đi hầu hạ phi tần khác. ngoài Ngọc Diệp…" còn "ngoài Ngọc Diệp…".
+- Chỉ xóa dòng khi câu không còn chữ nào. Bản xem trước ghi rõ, app hỏi lại, có thể hoàn tác. Không xóa hết mọi dòng của transcript. Thay cho quy tắc 3.1.11 (giữ nguyên câu sẽ trống) theo yêu cầu của Nam ngày 23/12/2026.
+- Không còn hỏi lại khi chỉ bỏ cụm từ. Nút Xóa cụm từ… chỉ hiện khi dùng danh sách TXT.
