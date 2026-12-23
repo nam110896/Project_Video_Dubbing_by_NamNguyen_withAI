@@ -95,7 +95,12 @@ class Mixer(Page):
             def action(j):
                 check_mdx(p)
                 if Path(p).resolve() != MODEL.resolve():
-                    shutil.copyfile(p, MODEL)
+                    part = MODEL.with_name(MODEL.name + ".part")
+                    try:
+                        shutil.copyfile(p, part)
+                        part.replace(MODEL)
+                    finally:
+                        part.unlink(missing_ok=True)
                 return "Đã xác minh mô hình MDX."
 
             self.m.run(action, self.m.info)

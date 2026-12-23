@@ -52,11 +52,13 @@ def atomic(path, text):
     with tempfile.NamedTemporaryFile(
         "w", encoding="utf8", newline="", dir=path.parent, delete=False
     ) as f:
-        f.write(text)
+        temp = f.name
     try:
-        os.replace(f.name, path)
+        with open(temp, "w", encoding="utf8", newline="") as f:
+            f.write(text)
+        os.replace(temp, path)
     finally:
-        Path(f.name).unlink(missing_ok=True)
+        Path(temp).unlink(missing_ok=True)
 
 
 def save(path, rows, **meta):

@@ -7,6 +7,22 @@ from .video_reader import probe
 from .export_names import publish_mp4, safe_name
 
 
+def bytes_per_second(opt, kind):
+    """Temporary and output audio for one second of film (24 kHz speech, 44.1 kHz mix)."""
+    stereo16, stereo32 = 176400, 352800
+    separated = opt["mode"] in (2, 4)
+    total = 96000  # speech.wav
+    if separated:
+        total += stereo16 + stereo32  # original.wav + background.wav
+    elif opt["mode"] == 1 and opt.get("original") and opt.get("dialog") != opt.get("music"):
+        total += stereo32 // 2  # gain.wav (mono)
+    if opt.get("normalize"):
+        total += stereo32  # mix.wav
+    if kind == "mp3":
+        total += stereo16 + 24000  # wav + mp3
+    return max(1000000 if separated else 700000, total * 11 // 10)
+
+
 def export(video, rows, paths, opt, output, name, job, kind="mp4", project=None):
     quick = kind=="mp4" and opt.get("quick_mp4",False)
     if getattr(job,"standalone_track",False):
@@ -31,7 +47,7 @@ def export(video, rows, paths, opt, output, name, job, kind="mp4", project=None)
     parent = Path(output)
     free(
         parent,
-        d * (160000 if quick else 1000000 if opt["mode"] == 2 else 700000)
+        d * (160000 if quick else bytes_per_second(opt, kind))
         + (video["size"] if kind == "mp4" else 0),
     )
     with tempfile.TemporaryDirectory(dir=parent, prefix=".dub-") as tmp:
