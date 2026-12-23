@@ -1,7 +1,7 @@
 # Video Dubber Pro — Vietnamese Subtitle AI Dubber
 
 **Tác giả:** Nam Nguyen  
-**Phiên bản mã nguồn:** 3.1.8 · Windows 10/11 64-bit · Tiếng Việt / English
+**Phiên bản mã nguồn:** 3.1.9 · Windows 10/11 64-bit · Tiếng Việt / English
 
 Ứng dụng desktop đọc phụ đề trực tiếp từ video, chỉnh sửa và dịch lời thoại, tạo giọng lồng tiếng bằng AI cục bộ, ghép MP4 và đọc sách. Dùng các chế độ offline khi đã cài đủ model. Không yêu cầu tài khoản Drive.
 
@@ -22,7 +22,7 @@ Chạy kiểm thử (Python 3.12):
     pip install -r requirements.txt -r requirements-dev.txt
     python scripts/check_features.py
 
-Gói cập nhật dựng từ mã này phải gồm `core/pool.py` và `core/health.py` (đã thêm vào `packaging/Update_3.1.8.nsi`). Trước khi phát hành, nên tăng số phiên bản.
+Cập nhật từ 3.1.8 lên 3.1.9: `python packaging/build_update_319.py` (cần NSIS). Lưu dự án, đóng app rồi chạy file `.exe`; mã cũ được sao lưu vào `backup_before_3.1.9`.
 
 ## 3.1.8 · Nhập Transcript
 
