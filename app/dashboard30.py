@@ -6,11 +6,12 @@ from PySide6.QtWidgets import QGridLayout, QFrame, QDialog, QMenu
 from .widgets import *
 from .main_window import EditorWindow
 from .appearance28 import LIGHT
-from core.queue30 import Store, ROOT, MODES, natural, signature
+from core.queue30 import Store, ROOT, MODES, natural, signature, clock
 from core.properties17 import Monitor
 from config.settings import ROOT as INSTALL, digest
 from core.subtitle_manager import atomic
 from core.export_names import safe_name
+from core import health
 from . import process15
 from .workspace import read
 
@@ -491,7 +492,7 @@ class Dashboard(QMainWindow):
     def __init__(self):
         super().__init__()
         self.settings = QSettings("VietDubPro", "Queue30")
-        self.notice = ""
+        self.notice = health.warning()
         self.db = Store()
         self.lock = QLockFile(str(ROOT / "dashboard.lock"))
         self.singleton = self.lock.tryLock(0)
@@ -626,6 +627,9 @@ class Dashboard(QMainWindow):
                 self.apply_defaults,
             )
         )
+        right.addWidget(
+            btn(t("Giọng đã xong → thêm lượt MP4", "Finished voices → add MP4 jobs"), self.export_voices)
+        )
         right.addWidget(btn(t("Xuất báo cáo TXT", "Export report"), self.report))
         self.running = label("")
         self.running.setMaximumHeight(50)
@@ -749,6 +753,7 @@ class Dashboard(QMainWindow):
             + self.tr3("xong", "done")
             + f"      •      {failed} "
             + self.tr3("lỗi", "errors")
+            + self.total_time()
         )
         self.total.setValue(round(sum(r["pct"] for r in rows) / max(1, len(rows))))
         self.total.setFormat("Queue   %p%")
@@ -777,6 +782,28 @@ class Dashboard(QMainWindow):
             + f"  {(a['ram_available_bytes'] or 0)/2**30:.1f} GB     /     Disk  {shutil.disk_usage(ROOT).free/2**30:.1f} GB"
         )
         self.describe()
+
+    def total_time(self):
+        """Total processing time of the jobs still listed in the queue."""
+        spent = self.db.run_seconds()
+        ids = {r["id"] for r in self.db.all()}
+        total = sum(v for i, v in spent.items() if i in ids)
+        return (
+            f"      •      {self.tr3('Tổng thời gian chạy', 'Total run time')} {clock(total)}"
+            if total else ""
+        )
+
+    def export_voices(self):
+        chosen = {r["id"] for r in self.selected()}
+        added, skipped = self.db.add_voice_exports(chosen or None)
+        self.refresh()
+        self.alert(
+            self.tr3(f"Đã thêm {added} lượt Voice → MP4.", f"Added {added} Voice → MP4 jobs.")
+            + (self.tr3(f" Bỏ qua {skipped} lượt (đã có hoặc thiếu MP3/timing).",
+                        f" Skipped {skipped} (already queued or MP3/timing missing).") if skipped else "")
+            if added or skipped else
+            self.tr3("Chưa có lượt tạo giọng (MP3) nào đã xong.", "No finished voice (MP3) job yet.")
+        )
 
     def describe(self):
         rows = self.selected()
@@ -1084,11 +1111,14 @@ class Dashboard(QMainWindow):
             self.tr3("Kết thúc lượt FIFO", "FIFO finished")
             + f"   •   {sum(r['status']=='done' for r in rows)}/{len(rows)}   •   {sum(r['status']=='error' for r in rows)} "
             + self.tr3("lỗi", "failed")
+            + self.total_time()
         )
         if self.settings.value("report", True, type=bool):
             try:
                 atomic(
-                    ROOT / "Queue_report.txt", "\n\n".join(self.text(r) for r in rows)
+                    ROOT / "Queue_report.txt", "\n\n".join(
+                        [self.notice, *(self.text(r) for r in rows)]
+                    )
                 )
             except (ValueError, KeyError, OSError):
                 self.notice += " • Chưa lưu được báo cáo"

@@ -30,6 +30,11 @@ def encode(d):
     return json.dumps(d, ensure_ascii=False)
 
 
+def clock(seconds):
+    h, rest = divmod(int(seconds), 3600)
+    return f"{h}:{rest // 60:02}:{rest % 60:02}"
+
+
 def signature(p):
     s = Path(p).stat()
     return [s.st_size, s.st_mtime_ns]
@@ -114,6 +119,51 @@ class Store:
         ids.insert(to, i)
         with self.con:
             self.con.executemany("update jobs set pos=? where id=?", enumerate(ids, 1))
+
+    def run_seconds(self, now=None):
+        """Seconds each job spent running since it was last saved, pauses excluded.
+
+        An interrupted session has no reliable end time, so that attempt is not counted.
+        """
+        total, started = {}, {}
+        for i, at, note in self.con.execute("select id,at,note from events order by at,rowid"):
+            if note.startswith("Save •"):
+                total.pop(i, None)
+                started.pop(i, None)
+            elif note == "Run FIFO":
+                started[i] = at
+            elif i in started:
+                begin = started.pop(i)
+                if "Phiên trước bị ngắt" not in note:
+                    total[i] = total.get(i, 0) + at - begin
+        now = time.time() if now is None else now
+        for i, begin in started.items():
+            total[i] = total.get(i, 0) + now - begin
+        return total
+
+    def add_voice_exports(self, ids=None):
+        """Queue one Voice → MP4 job for each finished voice job; returns (added, skipped).
+
+        The job reuses the saved MP3 and its timing file, so nothing is synthesised again.
+        """
+        rows = self.all()
+        queued = {json.loads(r["config"]).get("track") for r in rows if r["mode"] == "mux301"}
+        added = skipped = 0
+        for r in rows:
+            if r["mode"] != "voice" or r["status"] != "done" or (ids and r["id"] not in ids):
+                continue
+            track = Path(r["output"] or "")
+            if (str(track) in queued or track.suffix.lower() != ".mp3" or not track.is_file()
+                    or not track.with_suffix(".timing.json").is_file()):
+                skipped += 1
+                continue
+            old = json.loads(r["config"])
+            cfg = {k: old[k] for k in ("settings", "video", "sig", "batch") if k in old}
+            cfg.update(track=str(track), track_sig=signature(track), overwrite=True)
+            self.add(r["name"], "mux301", r["source"], cfg)
+            queued.add(str(track))
+            added += 1
+        return added, skipped
 
     def claim(self, prefer=None):
         with self.con:

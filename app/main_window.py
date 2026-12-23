@@ -1,4 +1,4 @@
-from core import narration
+from core import health, narration
 from core.auto_timing import align, summary
 from .widgets import *
 from .import_video_tab import Import, Player
@@ -56,7 +56,7 @@ class Worker(QThread):
                     self.job.process=None
         except Exception as e:
             self.error = e
-            logging.error("Tác vụ: %s", type(e).__name__)
+            logging.error("Tác vụ: %s @ %s", type(e).__name__, feedback14.where(e.__traceback__))
 
 
 from . import resume13, process15, project16
@@ -132,7 +132,7 @@ class Window(QMainWindow):
             scroll.setWidgetResizable(True)
             scroll.setWidget(page)
             self.tabs.addTab(scroll, name)
-        self.status = label("Sẵn sàng • Chọn một video để bắt đầu")
+        self.status = label(health.warning() or "Sẵn sàng • Chọn một video để bắt đầu")
         self.bar = QProgressBar()
         self.bar.setValue(0)
         self.stop = btn("Hủy", self.cancel)
@@ -518,6 +518,7 @@ class Window(QMainWindow):
         w, self.worker = self.worker, None
         if getattr(w.job, "mix_notice", ""):
             self.mix_notice = w.job.mix_notice
+        timing = self.timing_notice = getattr(w.job, "timing_notice", "")
         self.retry_now.hide()
         w.deleteLater()
         if w.error and getattr(w,"no_retry",False):self.done=None
@@ -568,6 +569,8 @@ class Window(QMainWindow):
             try:
                 done=self.done
                 done(w.result)
+                if timing and timing not in self.status.text():
+                    self.status.setText(self.status.text() + "\n" + timing)
                 if w.record and not getattr(w.job,"keep_pending",False):
                     if self.worker or self.workspace.flush(True):
                         process15.clear(w.record)
