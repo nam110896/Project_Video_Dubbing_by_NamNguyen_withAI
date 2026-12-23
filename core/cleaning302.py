@@ -146,6 +146,23 @@ def snapshot(mode="balanced", names="", root=ROOT):
     return dict(mode=mode,pack=pack,protect=sorted(set(PROTECTED_DEFAULT+tuple(pack.get("protected",[]))+tuple(project))))
 
 
+def enriched(pack):
+    from .rules314 import EXTRA
+    ids={r['id'] for r in pack['rules']}
+    return dict(pack,rules=pack['rules']+[r.copy() for r in EXTRA if r['id'] not in ids])
+
+
+def snapshot314(mode="balanced", names="", root=ROOT):
+    from . import user_filters
+    cfg=snapshot(mode,names,root)
+    lists=[]
+    for i,name in enumerate(user_filters.FILES):
+        path=user_filters.DIRECTORY/name
+        text=user_filters.load(path) if path.exists() else user_filters.DEFAULTS[i]
+        lists.append([line.strip().casefold() if i else line.strip() for line in text.splitlines() if line.strip()])
+    return dict(cfg,pack=enriched(cfg['pack']),revision314=True,filters314=lists)
+
+
 def policy(m):
     from .subtitle_manager import atomic  # no UI import needed
     if getattr(m,"restarting",None):
@@ -154,7 +171,7 @@ def policy(m):
     if getattr(m,"background30",False) and "cleaning302" in m.cfg:
         return m.cfg["cleaning302"]
     control=getattr(m.options,"cleaning302",None)
-    return snapshot(control.currentData() if control else "balanced",m.editor.names)
+    return snapshot314(control.currentData() if control else "balanced",m.editor.names)
 
 
 def case_like(old,new):
@@ -241,7 +258,8 @@ def analyze(rows, cfg, *, merge=True, noise=True, job=None, continuous_ocr=False
         if text!=row["text"]:codes.append("P002/P003")
         if not text:
             decisions.append(dict(group=[row],best=None,apply=True,codes=["P004"],flags=[],suggestion=""));continue
-        if not FOREIGN.search(text) and rx:
+        locked314=cfg.get("revision314") and (row.get("anchor") or row.get("bo_locked"))
+        if not locked314 and not FOREIGN.search(text) and rx:
             locked=None
             def replace(m):
                 nonlocal locked
@@ -288,7 +306,10 @@ def analyze(rows, cfg, *, merge=True, noise=True, job=None, continuous_ocr=False
             if a and b and chr(92) not in b and "(gợi ý)" not in b:
                 proposed=re.sub(r"(?<!\w)"+re.escape(a)+r"(?!\w)",lambda _:b,proposed)
         decisions.append(dict(group=[row],best=best,apply=best!=row,codes=list(dict.fromkeys(codes)),flags=list(dict.fromkeys(flags)),suggestion=hint,proposed=proposed))
-    if merge and continuous_ocr and mode!="safe":
+    if cfg.get("revision314") and mode!="safe":
+        from .restore314 import restore
+        decisions=restore(decisions,cfg,merge,noise,job)
+    elif merge and continuous_ocr and mode!="safe":
         grouped=[]
         for d in decisions:
             prev=grouped[-1] if grouped else None

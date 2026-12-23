@@ -1,9 +1,67 @@
 # Video Dubber Pro — Vietnamese Subtitle AI Dubber
 
 **Tác giả:** Nam Nguyen  
-**Phiên bản:** 3.0.2 · Windows 10/11 64-bit · Tiếng Việt / English
+**Phiên bản mã nguồn:** 3.1.4 · Windows 10/11 64-bit · Tiếng Việt / English
 
 Ứng dụng desktop đọc phụ đề trực tiếp từ video, chỉnh sửa và dịch lời thoại, tạo giọng lồng tiếng bằng AI cục bộ, ghép MP4 và đọc sách. Dùng các chế độ offline khi đã cài đủ model. Không yêu cầu tài khoản Drive.
+
+## Cập nhật 3.1.4
+
+Lưu dự án và đóng bản 3.1.3 đã cài ở vị trí mặc định trước khi chạy VietnameseSubtitleAIDubberPro_Update_3.1.4.exe.
+
+Trong Biên tập, chọn Thanh lọc → Cân bằng → Xem trước thanh lọc. Có thể tắt riêng bước xóa nhiễu hoặc gộp trùng. Bỏ dấu chọn để giữ toàn bộ nhóm gốc. Chú ý kiểm tra số đứng riêng, tên nhân vật và câu lặp có chủ ý. Chế độ An toàn ưu tiên giữ lời thoại. Chế độ Chuyên sâu dùng thêm AI để rà soát.
+
+Các lượt quét, Auto Process và dự án mới thêm vào hàng đợi dùng chung quy tắc. Tác vụ đã lưu dùng cấu hình tại lúc tạo. Để áp dụng cho phim cũ, mở transcript trong Biên tập và chạy Thanh lọc trước khi tạo lại giọng. Giữ bản sao nếu đã có giọng được căn theo transcript cũ.
+
+    python packaging/delta314/build.py ../VideoDubberPro_Source_Code_3.1.3.zip Update314.exe
+    python packaging/delta314/test.py ../VideoDubberPro_Source_Code_3.1.3.zip Update314.exe
+
+## Cập nhật 3.1.3
+
+Đóng bản 3.1.2 cài ở vị trí mặc định và chạy VietnameseSubtitleAIDubberPro_Update_3.1.3.exe. Vào **Thử giọng → English sample → Nghe thử** để nghe “Hello, welcome to the app!”. Bấm **Câu mẫu Việt** để quay lại tiếng Việt. Chọn mẫu chỉ thay đổi phần nghe thử. Dùng nút áp dụng cho vai hoặc mặc định nếu muốn lưu giọng đã chọn.
+
+    python packaging/delta313/build.py ../VideoDubberPro_Source_Code_3.1.2.zip Update313.exe
+    python packaging/delta313/test.py ../VideoDubberPro_Source_Code_3.1.2.zip Update313.exe
+
+## Cập nhật 3.1.2
+
+Đóng ứng dụng và chạy VietnameseSubtitleAIDubberPro_Update_3.1.2.exe trên bản 3.1.1 cài ở vị trí mặc định. Vào **Giọng AI → Tải và cài giọng Anh → Tải và cài tự động**. Ứng dụng tải Piper Lessac Medium (~63 MB), kiểm tra SHA-256 của model và thử tạo âm thanh. Chọn English và Piper cho video. Trong Đọc sách, chọn Piper cho các đoạn tiếng Anh. Nếu mạng bị chặn, bấm **Hướng dẫn và cài từ máy**. Có thể tải hai tệp trên máy khác rồi chép vào cùng thư mục. Cài trước khi chạy FIFO để hàng đợi không cần chờ thao tác.
+
+    python packaging/delta312/build.py ../VideoDubberPro_Source_Code_3.1.1.zip Update312.exe
+    python packaging/delta312/test.py ../VideoDubberPro_Source_Code_3.1.1.zip Update312.exe
+
+## Cập nhật 3.1.1
+
+Lưu dự án, đóng ứng dụng rồi chạy VietnameseSubtitleAIDubberPro_Update_3.1.1.exe trên máy Windows x64 đã cài 3.1.0 tại vị trí mặc định.
+
+Khi transcript dài hơn video, kiểm tra tên hai tệp và thời lượng trong cửa sổ nhập. Nếu chọn nhầm, hãy chọn lại tệp. Nếu video là đoạn cắt, nhập mốc bắt đầu của đoạn trong bản ghi gốc. Giữ 00:00:00,000 nếu video bắt đầu từ đầu bản ghi. Chọn **Xem trước đoạn khớp** và kiểm tra lời thoại trước khi áp dụng. Các dòng ở hai biên được giới hạn thời gian và đánh dấu để duyệt. Tệp gốc được giữ nguyên.
+
+    python packaging/delta311/build.py ../VideoDubberPro_Source_Code_3.1.0.zip Update311.exe
+    python packaging/delta311/test.py ../VideoDubberPro_Source_Code_3.1.0.zip Update311.exe
+
+## Cập nhật 3.1.0
+
+Lưu dự án và đóng app trước khi chạy VietnameseSubtitleAIDubberPro_Update_3.1.0.exe. Gói delta dành cho 3.0.5 cài ở vị trí mặc định trên Windows x64. Gói kiểm tra mã cũ và tạo thư mục backup_305_... trong thư mục cài. Gói không cài thêm giọng hay model.
+
+1. Mở video, vào **Biên tập → Nhập Transcript** để đọc TXT, SRT hoặc VTT tải từ Drive. Để nhập từ YouTube, sao chép transcript kèm mốc thời gian trên web, chọn **Dán transcript** và nhấn Ctrl+V. App không tự truy cập URL. So sánh tên video, tên file, số tập và thời lượng. Xem trước rồi mới áp dụng. Tên giống nhau không đảm bảo nội dung khớp.
+2. Với VTT chồng thời gian, app rút mốc kết thúc đến mốc tiếp theo nếu cần, cắt phần lặp khớp từ ba từ ở ranh giới và gắn cờ để duyệt. YouTube dùng mốc tiếp theo làm điểm kết thúc, đoạn cuối ước tính theo số từ và giới hạn của video. Bản nguồn nằm trong Transcript của dự án, trong State/Transcript với dự án di động.
+3. **Dịch thuật** cho phép chọn nguồn, đích, model và phạm vi. NMT dùng các cặp sẵn có sang tiếng Việt. Google Cloud dùng khóa đã lưu. Google Web cần mạng và có thể bị giới hạn. Qwen chạy tại máy. Chọn **So sánh bản dịch** để xem hoặc khôi phục hai cột của lần dịch gần nhất.
+4. **Giọng AI → Language** chuyển Vietnamese hoặc English. Với tiếng Anh, cài en_US-lessac-medium.onnx cùng tệp .onnx.json bằng nút Cài giọng Anh hoặc chọn dịch vụ đã cấu hình. Google TTS dùng tài khoản dịch vụ riêng. Giọng Azure và Google trả phí cần xác nhận thủ công. Đọc sách dùng vai A. Chế độ Auto giữ câu hỗn hợp trong một hàng tối đa 15 từ, tách khi phát âm.
+5. Hai chế độ Queue mới là Transcript → Translate và Transcript → Translate → MP4. Cần bảng thoại có sẵn. Chọn ngôn ngữ và model khi thêm vào Queue. Kiểm tra giọng và xác nhận dịch vụ dịch online trước khi chạy. Các lô dịch xong được lưu để dùng lại khi thử lại cùng cấu hình. Khi sửa bảng sau khi thêm hàng đợi, dùng Edit → Save to Queue.
+
+Bản EXE delta có thể dựng trên Linux x86-64 với Python, GCC và binutils. Chạy từ thư mục gốc mã nguồn.
+
+    python packaging/delta310/build.py ../VideoDubberPro_Source_Code_3.0.5.zip Update310.exe
+    python packaging/delta310/test.py ../VideoDubberPro_Source_Code_3.0.5.zip Update310.exe
+
+Kiểm thử mô phỏng dùng mã máy của gói vừa tạo với hàm Windows giả lập trên Linux. Chỉ dùng trình thử này cho gói do bạn tự biên dịch. Xem TEST_3.1.0.txt về phạm vi đã kiểm tra.
+
+## Cập nhật 3.0.5
+
+- Từ bản 3.0.4, lưu dự án và đóng app trước khi chạy EXE cập nhật. Nếu tự xây dựng từ mã nguồn, dùng python packaging/build_update_305.py với NSIS.
+- Trong Dịch sang tiếng Việt hoặc AI Translation Lab, chọn Google Cloud rồi nhập khóa một lần. Bấm Lưu khóa hoặc xác nhận dịch. Cả hai nơi dùng chung khóa trong Windows Credential Manager của người dùng hiện tại. Ô hiện ***** khi có khóa. Để đổi, nhập khóa mới và lưu. Quên khóa xóa bản lưu trên máy. Khi kho khóa không khả dụng, app thông báo và chỉ giữ khóa trong phiên. Xác nhận dịch trả phí vẫn được yêu cầu.
+- Khi FIFO đang chạy, tạo dự án khác, nhập transcript, chọn Thanh lọc và Add to Queue. Xem trước cục bộ ở chế độ An toàn hoặc Cân bằng. Nếu đang chọn Chuyên sâu, có thể xem trước bằng Cân bằng và giữ cấu hình Chuyên sâu trong hàng đợi.
+- Cài đặt → Language chuyển giao diện dự án và Dashboard. Tên model và nội dung dự án được giữ nguyên.
 
 ## 1. Chọn cách sử dụng
 
@@ -32,7 +90,7 @@ Mở [GitHub Releases](https://github.com/nam110896/Project_Video_Dubbing_by_Nam
 4. Kiểm tra SHA-256 của file EXE vừa giải nén trùng bảng checksum, rồi chạy `VietnameseSubtitleAIDubberPro_Full_Setup_3.0.2.exe`.
 5. Mở Video Dubber Pro từ Start Menu, kiểm tra phiên bản 3.0.2 trong ứng dụng.
 
-Full Setup chứa runtime Windows, FFmpeg/FFprobe, các model OCR và giọng offline đi kèm, không cần cài bản cũ. Vài model tùy chọn như Qwen/GGUF, giọng Anh hoặc tách nền có thể cần tải riêng ở tab AI. Nếu đã cài phiên bản tương thích 2.2.6–3.0.1 có SQLite, có thể dùng Update 3.0.2 thay cho Full Setup khi có sẵn. Trước khi cập nhật, tạm dừng mọi job, chờ lưu, sao lưu dự án và đóng app.
+Full Setup chứa runtime Windows, FFmpeg/FFprobe, các model OCR và giọng offline đi kèm, không cần cài bản cũ. Vài model tùy chọn như Qwen/GGUF, giọng Anh hoặc tách nền có thể cần tải riêng ở tab AI. Nếu đã cài phiên bản tương thích 2.2.6–3.0.2 có SQLite, có thể dùng Update tương thích thay cho Full Setup khi có sẵn. Trước khi cập nhật, tạm dừng mọi job, chờ lưu, sao lưu dự án và đóng app.
 
 Vị trí cài mặc định: `%LOCALAPPDATA%\Programs\VietnameseSubtitleAIDubberPro`.
 
@@ -113,18 +171,18 @@ py -3.12 packaging/assemble_from_full.py $base --base-sha256 $hash --seven $seve
 
 Đổi các đường dẫn công cụ nếu cài tại vị trí khác. Script xác minh checksum nền và model, ghép code hiện tại vào runtime, chạy NSIS rồi giải nén bộ cài để đối chiếu từng tệp. Kết quả:
 
-- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.0.2.exe`
-- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.0.2.sha256.txt`
+- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.1.4.exe`
+- `dist/VietnameseSubtitleAIDubberPro_Full_Setup_3.1.4.sha256.txt`
 
 EXE vừa tạo có thể có SHA khác EXE phát hành vì nội dung/metadata build thay đổi. Test trên Windows trước khi phân phối. Nếu muốn rebuild chỉ từ dependency wheel mà không có bộ cài nền, cần cung cấp model, bin, notices và dựng launcher/runtime tương thích; các script PyInstaller/Inno Setup cũ chỉ để tham khảo, chưa xác minh cho clean build 3.0.2 và updater có thể không tương thích với launcher khác.
 
 ### 4.2 Gói cập nhật nhỏ (cho bản đã cài)
 
 ```powershell
-py -3.12 packaging/build_update_302.py --makensis "C:\Program Files (x86)\NSIS\makensis.exe" --source-zip
+py -3.12 packaging/build_update_314.py --makensis "C:\Program Files (x86)\NSIS\makensis.exe" --source-zip
 ```
 
-Kết quả ở `dist/`: Update EXE và ZIP mã nguồn đã track trong Git. Update không thay thế Full Setup, không chứa runtime/model. Chỉ dùng với bản nền tương thích.
+Kết quả ở `dist/`: Update EXE và ZIP mã nguồn đã track trong Git. Nếu dùng ZIP mã nguồn không có thư mục .git, bỏ tham số `--source-zip`. Update không thay thế Full Setup, không chứa runtime/model. Chỉ dùng với bản nền tương thích.
 
 ### 4.3 Kiểm thử
 
@@ -132,6 +190,8 @@ Kết quả ở `dist/`: Update EXE và ZIP mã nguồn đã track trong Git. Up
 $env:QT_QPA_PLATFORM = "offscreen"
 .\.venv\Scripts\python.exe -m pytest -q tests/test_cleaning302.py tests/test_release33.py tests/test_release35.py tests/test_modes301.py tests/test_queue30.py tests/test_process15.py
 ```
+
+Kiểm thử nhanh Queue không cần Qt/model: `python -m unittest discover -s tests -p test_queue303_store.py`.
 
 Nên dùng dữ liệu thử riêng, không chạy test trên project đang xử lý. Các bài test cần model/FFmpeg sẽ bỏ qua hoặc báo thiếu nếu môi trường chưa đủ. Với 3.0.2, lượt hồi quy gần nhất trên Linux Python 3.12 đạt 33, bỏ qua 11; các lượt trước đạt 34/34 và 18/18 ở các nhóm có giao nhau. Bộ Full Setup đã đối chiếu 3.204 tệp; chưa smoke-test trực tiếp trên Windows, chưa benchmark trên máy 8/16 GB hoặc chạy Qwen thật với phim nhiều giờ.
 
@@ -151,11 +211,14 @@ Nên dùng dữ liệu thử riêng, không chạy test trên project đang xử
 | OCR → TXT | Quét OCR + thanh lọc, lưu transcript |
 | OCR → TXT → AI | Quét và kiểm tra transcript bằng AI, chưa tạo giọng |
 | Voice → MP3 | Tạo MP3 đã căn theo timeline từ transcript |
+| Transcript → MP3 → MP4 | Tạo giọng từ bảng transcript có sẵn, lưu MP3 và .timing.json, rồi xuất MP4 theo cài đặt. Không OCR, duyệt AI hay xuất lại transcript |
 | Voice → MP4 | Ghép video với bản giọng đã chọn hoặc MP3 có sẵn |
 
-Chọn tác vụ → Add to Queue. Run FIFO chạy tuần tự, Run now chạy khi máy rảnh. Tạo hàng loạt để thêm nhiều video. Edit → Save to Queue lưu cấu hình mới của job; Resume giữ checkpoint và cấu hình cũ. Lỗi có chi tiết để xử lý. Tạm dừng và chờ lưu trước khi đóng app; Skip chuyển lượt, Stop after current ngừng sau lượt hiện tại, Cancel hủy lượt đã chọn. Remove chỉ gỡ khỏi queue. Cài đặt chung và thông số mỗi dự án được lưu độc lập; nút Chạy theo Cài đặt trong Đọc chữ dùng các bước tùy chọn trong Cài đặt.
+Chọn tác vụ → Add to Queue. Với Transcript → MP3 → MP4 (3.0.3), mở video/dự án có transcript hoặc nhập TXT/SRT trong Biên tập, chọn giọng và chế độ xuất; không cần chọn MP3 có sẵn. Tác vụ lưu mốc tiếp tục và dùng lại đoạn giọng đã tạo. Run FIFO chạy tuần tự, Run now chạy khi máy rảnh. Tạo hàng loạt để thêm nhiều video. Edit → Save to Queue lưu cấu hình mới của job; Resume giữ checkpoint và cấu hình cũ. Lỗi có chi tiết để xử lý. Tạm dừng và chờ lưu trước khi đóng app; Skip chuyển lượt, Stop after current ngừng sau lượt hiện tại, Cancel hủy lượt đã chọn. Remove chỉ gỡ khỏi queue. Cài đặt chung và thông số mỗi dự án được lưu độc lập; nút Chạy theo Cài đặt trong Đọc chữ dùng các bước tùy chọn trong Cài đặt.
 
-Nếu ghép MP3 bên ngoài, chỉ xác nhận ghép nhanh khi đã căn đúng phim; sai lệch thời lượng tối đa 0,3 giây. Đặt `.timing.json` cạnh MP3 nếu có. Nếu thiếu Inst HQ 3, chọn Basic/Nhanh hoặc nhập model tách nền. Lượt lỗi có thể tự thử lại theo cấu hình (mặc định 3 lần, chờ 20 giây; lỗi cấu hình hoặc dừng chủ động không tự retry).
+Từ 3.0.4, khi không có Inst HQ 3 hợp lệ, app tự dùng Basic cho lượt đó, giữ mức giọng và tổng âm gốc đã chọn. Cài đặt MDX vẫn được lưu cho lần chạy sau. Với các job lỗi thiếu Inst HQ 3, chọn job rồi bấm Resume. Nếu đã sửa transcript sau khi thêm vào Queue, dùng Edit → Save to Queue.
+
+Nếu ghép MP3 bên ngoài, chỉ xác nhận ghép nhanh khi đã căn đúng phim; sai lệch thời lượng tối đa 0,3 giây. Đặt `.timing.json` cạnh MP3 nếu có. Lượt lỗi có thể tự thử lại theo cấu hình (mặc định 3 lần, chờ 20 giây; lỗi cấu hình hoặc dừng chủ động không tự retry).
 
 ### Thanh lọc V2 (3.0.2)
 

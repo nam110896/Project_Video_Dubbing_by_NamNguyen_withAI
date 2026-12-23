@@ -133,14 +133,12 @@ def test_props(monkeypatch):
 
 def test_missing_mdx(window,tmp_path,monkeypatch):
     monkeypatch.setattr(separate,"MODEL",tmp_path/"missing.onnx")
-    for choice in [3,2,1,0]:
-        window.output.mp4_mode.setCurrentIndex(0)
-        window.mixer.mode.setCurrentIndex(4)
-        monkeypatch.setattr(QInputDialog,"getItem",lambda *a:(a[3][choice],True))
-        assert window.check_mix()==(choice in (0,1))
-        if choice==1:assert window.mixer.mode.currentIndex()==3
-        if choice==0:assert window.output.mp4_mode.currentIndex()==1
-        if choice==2:assert window.tabs.currentIndex()==4
+    monkeypatch.setattr(QInputDialog,"getItem",lambda *a:pytest.fail("Unexpected dialog"))
+    window.output.mp4_mode.setCurrentIndex(0)
+    window.mixer.mode.setCurrentIndex(4)
+    assert window.check_mix()
+    assert window.mixer.mode.currentIndex()==4
+    assert window.output.mp4_mode.currentIndex()==0
 
 def test_track_guard(tmp_path):
     p=tmp_path/"test.mp3"

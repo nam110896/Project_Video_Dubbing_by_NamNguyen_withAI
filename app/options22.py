@@ -32,6 +32,7 @@ class Settings(Page):
         self.worker_info=label("")
         self.worker_list=label("")
         self.form(
+            ("Language",self.bind(m.studio.language)),
             ("Bộ đọc", self.bind(m.studio.backend)),
             *[("Vai " + k, self.bind(w)) for k, w in m.studio.voices.items()],
             ("Số câu song song", self.worker_control),
@@ -282,10 +283,14 @@ class Settings(Page):
         return True
 
 
+EN_SAMPLE = "Hello, welcome to the app!"
+
+
 class Audition(Page):
     def __init__(self, m):
         super().__init__(m)
-        title(self.box, "Thử giọng tiếng Việt")
+        title(self.box, "Thử giọng • VI / EN")
+        self.english_preview = False
         self.sample = QLineEdit(SAMPLE)
         self.box.addWidget(self.sample)
         self.kind = combo([VIE, "Piper", EDGE])
@@ -299,7 +304,8 @@ class Audition(Page):
             self.box,
             btn("Nghe thử", self.listen, True),
             btn("Dừng phát", m.listen.stop),
-            btn("Câu mẫu", lambda: self.sample.setText(SAMPLE)),
+            btn("Câu mẫu Việt", lambda: self.choose_sample(False)),
+            btn("English sample", lambda: self.choose_sample(True)),
             btn("Đọc SRT/TXT → WAV", self.read_file),
         )
         row(
@@ -317,9 +323,39 @@ class Audition(Page):
         self.refresh()
         self.box.addStretch()
 
+    def choose_sample(self, english):
+        self.sample.setText(EN_SAMPLE if english else SAMPLE)
+        if self.english_preview != english:
+            self.sync_preview(english)
+
+    def sync_preview(self, english):
+        self.english_preview = english
+        studio = self.m.studio
+        same = bool(studio.language.currentIndex()) == english
+        kind = studio.backend.currentText() if same else "Piper" if english else VIE
+        if kind not in (VIE, "Piper", EDGE) or (english and kind == VIE):
+            kind = "Piper" if english else VIE
+        self.kind.model().item(0).setEnabled(not english)
+        self.kind.setCurrentText(kind)
+        self.refresh()
+        if same:
+            self.voice.setCurrentText(studio.voices["A"].currentText())
+
+    def preview_ready(self):
+        if self.english_preview and self.kind.currentText()=="Piper":
+            from core.reader28 import require_english
+            try:
+                require_english()
+            except ValueError:
+                return self.m.book.install_en(False)
+        return True
+
     def refresh(self, *a):
         kind = self.kind.currentText()
         names = voices(kind)
+        if self.english_preview:
+            from core.reader28 import ENGLISH
+            names={EDGE:list(ENGLISH[1:3]),"Piper":[ENGLISH[0]]}.get(kind,[])
         self.voice.clear()
         self.voice.addItems(names)
         self.note.setText(
@@ -332,17 +368,17 @@ class Audition(Page):
 
     def showEvent(self, event):
         super().showEvent(event)
-        k = self.m.studio.backend.currentText()
-        if k in (VIE, "Piper", EDGE):
-            self.kind.setCurrentText(k)
-        self.refresh()
-        self.voice.setCurrentText(self.m.studio.voices["A"].currentText())
+        if self.sample.text() in (SAMPLE, EN_SAMPLE):
+            english = bool(self.m.studio.language.currentIndex())
+            self.sample.setText(EN_SAMPLE if english else SAMPLE)
+            self.sync_preview(english)
 
     def use(self, all_roles=False):
         s = self.m.studio
         name = self.voice.currentText()
         if not name:
             raise ValueError("Chưa chọn giọng.")
+        s.language.setCurrentIndex(int(self.english_preview))
         s.backend.setCurrentText(self.kind.currentText())
         for k in "ABC" if all_roles else self.role.currentText():
             s.voices[k].setCurrentText(name)
@@ -355,7 +391,9 @@ class Audition(Page):
 
     def listen(self):
         m = self.m
-        cfg = m.studio.cfg()
+        if not self.preview_ready():
+            return
+        cfg = dict(m.studio.cfg(), native_en=self.english_preview)
         kind = self.kind.currentText()
         text = self.sample.text().strip()
         if not text or len(text) > 500:
@@ -388,7 +426,9 @@ class Audition(Page):
         rows = read_txt(path)
         if not rows or any(not r["text"] or r["end"] <= r["start"] for r in rows):
             raise ValueError("Kiểm tra lời thoại và timestamp.")
-        cfg = m.studio.cfg()
+        if not self.preview_ready():
+            return
+        cfg = dict(m.studio.cfg(), native_en=self.english_preview)
         cfg.update(backend=self.kind.currentText(), voices={k:self.voice.currentText() for k in "ABC"}, pitch=0, price=0)
         tasks, q = plan(rows, cfg)
         from core.export_names import available_file

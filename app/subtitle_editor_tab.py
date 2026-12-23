@@ -18,6 +18,17 @@ class Editor(Page):
     def __init__(self, m):
         super().__init__(m)
         title(self.box, "03   Kiểm tra lời thoại")
+        self.source310=label("")
+        self.source310.setTextFormat(Qt.PlainText)
+        self.source310.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.box.addWidget(self.source310)
+        from . import import310
+        from core import transcript310 as tr
+        row(self.box,btn("Video ↗",lambda:folder(Path(m.require()["path"]).parent)),
+            btn("Transcript ↗",lambda:folder(tr.directory(m)) if m.require() else None),
+            btn("Bản gốc",lambda:import310.source(self)),
+            btn("So sánh bản dịch",lambda:import310.compare(self)),
+            btn("Kiểm tra đồng bộ",lambda:import310.preview(self,self.rows(),self.source310.text(),"Timeline") if self.rows() else m.info("Chưa có transcript.")))
         from .ai_manager import settings
 
         self.batch = combo(["50", "25", "12"])
@@ -138,20 +149,20 @@ class Editor(Page):
         )
         row(
             self.box,
-            btn("Nhập TXT", lambda: self.load(True)),
+            btn("Nhập Transcript", self.load),
             btn("Xuất TXT", self.write_txt),
             btn("AI TXT • VietCheck v6", self.chat_txt, True),
         )
         row(
             self.box,
-            btn("Nhập SRT", self.load),
+            btn("Dán transcript",lambda:import310.load(self,True)),
             btn("Xuất SRT", self.write),
             btn("Duyệt chọn", lambda: self.approve(False)),
             btn("Duyệt tất cả", lambda: self.approve(True)),
         )
         row(
             self.box,
-            btn("Dịch sang Việt", self.translate, True),
+            btn("Dịch thuật", self.translate, True),
             btn("Lưu dự án", m.save),
             btn("Tạo giọng AI", lambda: m.generate(False), True),
             btn("Tạo thẳng MP4", lambda: m.generate(False, direct_mp4=True), True),
@@ -251,7 +262,10 @@ class Editor(Page):
             from core.chinese import LANGS
 
             lang = self.m.ocr.engine.currentText()
-            if lang in ("Anh","Anh • Đa khung"):language="Anh"
+            from core.translate import LANG
+            detected=lang.split(" •")[0]
+            if detected in LANG:language=detected
+            if lang.startswith("Việt"):language="Việt"
             if lang in LANGS:
                 language = lang
         open_translation(self, language)
@@ -286,7 +300,7 @@ class Editor(Page):
         roi = self.m.importer.selected_roi() if video else None
         names = parse_names(self.names)
         titles = self.hide_titles.isChecked()
-        self.m.run(lambda job: review(rows, job, video, roi, names, titles), done,stage="check")
+        self.m.run(lambda job: review(rows, job, video, roi, names, titles), done,stage="check",preparation=video is None)
 
     def local_ai(self):
         from .ai_manager import refresh
@@ -381,6 +395,7 @@ class Editor(Page):
             self.receipt.setText(message + " • Xuất SRT để lưu bảng này")
             self.m.status.setText(message)
         dialog.deleteLater()
+        return True
 
     def undo_review(self):
         if self.snapshot and self.m.ask(
@@ -633,63 +648,8 @@ class Editor(Page):
             self.m.status.setText(f"Đã xuất {len(rows)} dòng • {Path(p).name}")
 
     def load(self, txt=False):
-        d = self.m.require()["duration"]
-        p = QFileDialog.getOpenFileName(
-            self, "Nhập TXT" if txt else "Nhập SRT", "", "*.txt" if txt else "*.srt"
-        )[0]
-        if p and txt:
-            from core.subtitle_manager import read_txt
-
-            header = Path(p).read_text("utf-8-sig").lstrip()
-            if header.startswith(("MÃ YÊU CẦU", "YÊU CẦU VIETCHECK V6")):
-                raise ValueError(
-                    "Đây là TXT yêu cầu. Cần kết quả đúng định dạng V6 | số ID."
-                )
-            from .chat_txt import is_result
-            if is_result(header):
-                from .chat_txt import parse
-
-                original = self.rows()
-                validate(original, d)
-                self.suggest(
-                    original,
-                    parse(original, Path(p).read_text("utf-8-sig")),
-                    "VietCheck TXT • ChatGPT",
-                )
-                return
-            if "-->" not in header or any(
-                "-->" in l and "|" in l for l in header.splitlines()
-            ):
-                from core.no_ids import update
-
-                rows = update(header, self.rows())
-            else:
-                rows = read_txt(p)
-            validate(rows, d)
-            old = self.rows()
-            if old and not self.m.ask(
-                "Thay bảng hiện tại bằng lời thoại TXT? Có thể hoàn tác."
-            ):
-                return
-            self.m.show_rows(rows)
-            if old:
-                self.snapshot = old
-                self.undo_button.setEnabled(True)
-                try:
-                    from core.cleaning302 import learned
-                    learned(old,rows,str(self.m.workspace.home.name))
-                except Exception as exc:
-                    self.receipt.setText("Không ghi được dữ liệu học • "+str(exc))
-            return
-        if p:
-            rows = read_srt(p)
-            span = self.m.ocr.read_span()
-            if span:
-                from core.reading_range import clip_rows
-
-                rows = clip_rows(rows, span)
-            validate(rows, d)
-            self.m.workspace.send(rows)
+        from .import310 import load
+        return load(self)
 
     def import_rows(self, rows):
         from core.transcript_cleanup import symbol_noise

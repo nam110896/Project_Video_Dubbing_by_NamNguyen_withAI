@@ -128,7 +128,7 @@ def apply(m, d):
         m.video["masks"] = view.masks
     m.importer.set_roi(tuple(d["roi"]), d["confirmed"])
     m.status.setText(
-        "Đã áp dụng cấu hình • Kiểm tra vùng xanh và vùng cam trước khi quét."
+        "Đã áp dụng cấu hình"
     )
 
 

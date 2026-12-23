@@ -28,9 +28,24 @@ def envelope(rows, offset, duration, opt, path, job):
             stream.write(np.column_stack((y, y)))
 
 
+def resolve_mix(opt, job):
+    """Check the optional model once per mix, without modifying saved settings."""
+    if opt["mode"] not in (2, 4):
+        return opt
+    from .separate import MODEL, check_mdx
+    try:
+        check_mdx(MODEL)
+    except (OSError, ValueError):
+        job.mix_notice = "Inst HQ 3 chưa sẵn sàng • Đã dùng Basic với mức âm gốc đã lưu"
+        job.report(0, job.mix_notice)
+        return dict(opt, mode=3)
+    return opt
+
+
 def mix(video, rows, paths, opt, folder, dest, job, offset=0, preview=False, mp4=False):
     from .performance18 import boundary
     boundary()
+    opt = resolve_mix(opt, job)
     if opt["mode"] == 3:
         opt = dict(opt, mode=1, dialog=1, music=1)
     elif opt["mode"] == 4:

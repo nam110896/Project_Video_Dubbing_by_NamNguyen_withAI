@@ -23,11 +23,11 @@ class Azure(Speech):
 
     def speak(self, text, settings, path):
         name = settings["voice"]
-        if name not in AZURE:
+        if name not in AZURE+["en-US-JennyNeural","en-US-GuyNeural","en-US-AriaNeural"]:
             raise ValueError("Tên giọng Azure không hợp lệ.")
         rate = (settings["rate"] - 1) * 100
         pitch = settings["pitch"]
-        xml = f"""<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="vi-VN"><voice name="{name}"><prosody rate="{rate:+.1f}%" pitch="{pitch:+.1f}st">{escape(text)}</prosody></voice></speak>"""
+        xml = f"""<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="{name[:5]}"><voice name="{name}"><prosody rate="{rate:+.1f}%" pitch="{pitch:+.1f}st">{escape(text)}</prosody></voice></speak>"""
         synth = self.sdk.SpeechSynthesizer(speech_config=self.cfg, audio_config=None)
         result = synth.speak_ssml_async(xml).get()
         if result.reason != self.sdk.ResultReason.SynthesizingAudioCompleted:

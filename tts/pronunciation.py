@@ -172,8 +172,10 @@ def export_table(path, cells, legacy="", suggestions=True):
     for row in cells:
         fields=[s.replace("\t"," ").replace("\r"," ").replace("\n"," ") for s in row]
         note=""
-        if fields[4].strip().upper()=="EN":
-            readout, missing=lookup(fields[1],legacy)
+        if fields[4].strip().upper() in ("EN","AUTO","VI + EN"):
+            from core.reader28 import language_parts
+            english=fields[1] if fields[4].strip().upper()=="EN" else " ".join(t for lang,t in language_parts(fields[1]) if lang=="en")
+            readout, missing=lookup(english,legacy)
             note="Unknow" if missing else readout
             if missing and rules(legacy)[0].search(fields[1]):
                 note+=" • "+", ".join(missing)

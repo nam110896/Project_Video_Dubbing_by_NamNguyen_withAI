@@ -64,11 +64,11 @@ def parse_json(payload):
         raise ValueError("Google miễn phí không trả JSON dịch hợp lệ.") from None
 
 
-def web(session, text, code):
+def web(session, text, code,target="vi"):
     try:
         r = session.get(
             "https://translate.googleapis.com/translate_a/single",
-            params={"client": "gtx", "sl": code or "auto", "tl": "vi", "dt": "t", "q": text},
+            params={"client": "gtx", "sl": code or "auto", "tl": target, "dt": "t", "q": text},
             timeout=(6, 20),
             allow_redirects=False,
         )
@@ -141,3 +141,65 @@ def run(rows, pending, model, cfg, job, key, save):
             done += len(batch)
             job.report(done / len(pending), f"{model} • {done}/{len(pending)}")
     return 0
+
+
+def translation_credential(action="read", value=""):
+    """One generic credential, scoped to this Windows user and machine."""
+    import ctypes as c
+    import sys
+    if action not in ("read", "save", "delete"):
+        raise ValueError("Unsupported credential operation")
+    if action == "save":
+        validate_key(value)
+        if len(value)>2560:raise ValueError("Google Cloud API key too long")
+    if sys.platform != "win32":
+        raise OSError("Windows Credential Manager unavailable")
+    from ctypes import wintypes as w
+    class Credential(c.Structure):
+        _fields_ = [
+            ("Flags", w.DWORD), ("Type", w.DWORD), ("TargetName", w.LPWSTR),
+            ("Comment", w.LPWSTR), ("LastWritten", w.FILETIME),
+            ("CredentialBlobSize", w.DWORD), ("CredentialBlob", c.c_void_p),
+            ("Persist", w.DWORD), ("AttributeCount", w.DWORD),
+            ("Attributes", c.c_void_p), ("TargetAlias", w.LPWSTR), ("UserName", w.LPWSTR)
+        ]
+    target = "VietDubPro/GoogleCloudTranslation/v2"
+    ptr = c.POINTER(Credential)
+    api = c.WinDLL("Advapi32.dll", use_last_error=True)
+    def bind(name, result, *args):
+        fn = getattr(api, name)
+        fn.argtypes, fn.restype = args, result
+        return fn
+    if action == "save":
+        buf = c.create_string_buffer(value.encode("ascii"))
+        try:
+            entry = Credential(Type=1, TargetName=target, UserName="Google Cloud Translation",
+                               CredentialBlobSize=len(value), CredentialBlob=c.addressof(buf), Persist=2)
+            if not bind("CredWriteW", w.BOOL, ptr, w.DWORD)(c.byref(entry), 0):
+                raise c.WinError(c.get_last_error())
+        finally:
+            c.memset(buf, 0, c.sizeof(buf))
+        return
+    if action == "delete":
+        if not bind("CredDeleteW", w.BOOL, w.LPCWSTR, w.DWORD, w.DWORD)(target, 1, 0):
+            code = c.get_last_error()
+            if code != 1168:
+                raise c.WinError(code)
+        return
+    record = ptr()
+    read = bind("CredReadW", w.BOOL, w.LPCWSTR, w.DWORD, w.DWORD, c.POINTER(ptr))
+    free = bind("CredFree", None, c.c_void_p)
+    if not read(target, 1, 0, c.byref(record)):
+        code = c.get_last_error()
+        if code == 1168:
+            return ""
+        raise c.WinError(code)
+    try:
+        v = record.contents
+        if not v.CredentialBlob or not 0 < v.CredentialBlobSize <= 2560:
+            raise OSError("Invalid saved credential")
+        key = c.string_at(v.CredentialBlob, v.CredentialBlobSize).decode("ascii")
+        validate_key(key)
+        return key
+    finally:
+        free(record)

@@ -13,6 +13,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 def generate(tasks, secret, job, stats, allowed, retry_keys=None):
     job.tts_slots = 0
+    if tasks and all(o["backend"]=="Piper" and o["voice"]=="Piper • en_US-lessac-medium" for _,_,o in tasks):
+        from core.reader28 import generate_ordered
+        return generate_ordered(tasks,secret,job,stats,allowed,retry_keys)
     if tasks and tasks[0][2]["backend"] in (VIE,"Piper") and not getattr(job,"regenerate",False) and all(o["backend"]==tasks[0][2]["backend"] for _,_,o in tasks):
         from .local18 import run
         return run(tasks, job, stats, allowed, retry_keys)

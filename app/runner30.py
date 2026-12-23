@@ -11,6 +11,10 @@ from .main_window import EditorWindow
 from . import process15
 
 
+class NeedsInput(ValueError):
+    """An actionable decision, not a failed render."""
+
+
 class Runner(EditorWindow):
     background30 = queue_managed = True
 
@@ -25,7 +29,7 @@ class Runner(EditorWindow):
             raise ValueError("Invalid job")
         self.cfg = json.loads(self.item["config"])
         self.route301 = self.item["mode"]
-        self.mode = {"full301": "auto", "review301": "review", "mux301": "export"}.get(
+        self.mode = {"dub310":"mp4","full301": "auto", "review301": "review", "mux301": "export"}.get(
             self.route301, self.route301
         )
         self.error30 = self.result30 = ""
@@ -58,17 +62,6 @@ class Runner(EditorWindow):
         self.error30 = "Cần xác nhận trong Edit • " + clean(msg)
         return False
 
-    def check_mix(self, mp4=True):
-        from core.separate import MODEL
-
-        if (
-            self.mixer.mode.currentIndex() in (2, 4)
-            and not (mp4 and self.output.mp4_mode.currentIndex() == 1)
-            and not MODEL.is_file()
-        ):
-            raise ValueError("Thiếu Inst HQ 3 • Chọn MP4 Nhanh hoặc đổi Trộn âm")
-        return True
-
     def journal30(self, p):
         if p:
             self.db.change(self.i, marker=p.name)
@@ -77,6 +70,8 @@ class Runner(EditorWindow):
     def poll(self):
         try:
             self.step()
+        except NeedsInput as e:
+            self.end("paused", "Chờ bạn chọn • " + str(e))
         except Exception as e:
             self.error30 = clean(e)
             if self.worker:
@@ -200,16 +195,46 @@ class Runner(EditorWindow):
         if c.get("settings"):
             self.workspace.apply(c["settings"])
         self.output.name.setText(self.item["name"])
+        if self.route301 in ("translate310","dub310"):
+            from core.transcript310 import identity
+            from .translate_dialog import start
+            rows=self.editor.rows()
+            render=self.route301=="dub310"
+            if not rows or identity(rows)!=c.get("translated310",c.get("original310")):
+                raise NeedsInput("Transcript đã đổi • Edit → Save to Queue")
+            if render:
+                if self.studio.language.currentIndex()!=int(c["translation310"]["dest"]=="Anh"):
+                    raise NeedsInput("Kiểm tra ngôn ngữ giọng AI")
+                if self.studio.backend.currentText() in ("Google","Azure"):raise NeedsInput("Chọn giọng offline hoặc Edge TTS.")
+                self.studio.ready310()
+                self.route301="mp4"
+            if not c.get("translated310"):
+                if c["translation310"]["idx"]==0:
+                    from core.google_modes import translation_credential
+                    if not translation_credential():raise NeedsInput("Google Cloud • Lưu khóa")
+                self.phase="work"
+                start(self,c["translation310"],True,render)
+                return
+            c["text"]=digest(rows)
+        if self.route301 == "mp4":
+            if c.get("settings", {}).get("tts", {}).get("backend") in ("Azure", "Google"):
+                raise NeedsInput("Giọng có phí • Edit → Giọng AI → chọn giọng offline hoặc chạy thủ công để xác nhận chi phí.")
+            rows = self.editor.rows()
+            if not rows:
+                raise NeedsInput("Chưa có transcript • Edit → Biên tập → Nhập TXT/SRT → Save to Queue")
+            if c.get("text") and digest(rows) != c["text"]:
+                raise NeedsInput("Transcript đã đổi • Edit → Save to Queue để dùng bản hiện tại")
+            self.status.setText(f"Dùng transcript có sẵn • {len(rows)} dòng • Tạo MP3 và MP4")
         if self.route301 == "mux301":
             track = Path(c.get("track") or "")
             if not track.is_file() or signature(track) != c.get("track_sig"):
-                raise ValueError("MP3 đã đổi hoặc bị di chuyển • Edit để chọn lại MP3")
+                raise NeedsInput("MP3 đã đổi hoặc bị di chuyển • Edit để chọn lại MP3")
             if (
                 not c.get("standalone301")
                 and not track.with_suffix(".timing.json").is_file()
             ):
-                raise ValueError("Thiếu .timing.json • Edit để kiểm tra bản giọng")
-        if c.get("track"):
+                raise NeedsInput("Thiếu .timing.json • Edit để kiểm tra bản giọng")
+        if c.get("track") and self.mode != "mp4":
             self.output.refresh_tracks(c["track"])
         if self.mode == "export" and self.output.tracks.currentData() != c.get("track"):
             raise ValueError("Bản đọc đã đổi")
@@ -218,8 +243,10 @@ class Runner(EditorWindow):
         if p:
             records = {a.name: (a, b) for a, b in process15.records(self)}
             if p not in records:
-                raise ValueError("Không tìm thấy checkpoint • Edit để kiểm tra")
+                raise NeedsInput("Không tìm thấy checkpoint • Edit để kiểm tra")
             a, b = records[p]
+            if self.route301 == "mp4" and (b["mode"] != "mp4" or b.get("rows") != rows):
+                raise NeedsInput("Checkpoint khác transcript • Edit → Save to Queue để dùng bảng hiện tại")
             if self.route301 == "mux301" and (
                 b["mode"] != "export" or b.get("track") != c["track"]
             ):
@@ -240,11 +267,11 @@ class Runner(EditorWindow):
                 "Azure",
                 "Google",
             ):
-                raise ValueError("Tiếp tục thủ công trong Edit để xác nhận chi phí.")
+                raise NeedsInput("Tiếp tục thủ công trong Edit để xác nhận chi phí.")
             process15.resume(self, a)
             return
-        if c.get("text") and digest(self.editor.rows()) != c["text"]:
-            raise ValueError("Transcript đã đổi • Edit để cập nhật")
+        if self.route301 != "mp4" and c.get("text") and digest(self.editor.rows()) != c["text"]:
+            raise NeedsInput("Transcript đã đổi • Edit để cập nhật")
         if self.mode in ("auto", "review", "ocr") and self.editor.table.rowCount():
             from .workspace import put
 
@@ -267,6 +294,10 @@ class Runner(EditorWindow):
             raise ValueError("Chọn checkpoint còn hiệu lực")
 
     def end(self, status, msg):
+        if status == "error" and self.error30.startswith("Cần xác nhận"):
+            status, msg = "paused", "Chờ bạn chọn • " + self.error30
+        if status == "done" and getattr(self, "mix_notice", ""):
+            msg = self.mix_notice + " • " + msg
         self.pulse.stop()
         self.workspace.watch.stop()
         self.workspace.delay.stop()

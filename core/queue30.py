@@ -6,6 +6,8 @@ from config.settings import DATA
 
 ROOT = DATA / "Studio21" / "Queue"
 MODES = {
+    "translate310":"Transcript → Translate",
+    "dub310":"Transcript → Translate → MP4",
     "auto": "Auto • 3.0.0",
     "full301": "Auto Process",
     "review301": "OCR → TXT → AI",
@@ -13,7 +15,7 @@ MODES = {
     "ocr": "OCR → TXT",
     "review": "OCR + AI → TXT",
     "voice": "Voice → MP3",
-    "mp4": "TTS + MP4 • 3.0.0",
+    "mp4": "Transcript → MP3 → MP4",
     "export": "Export MP4",
     "resume": "Resume",
     "book": "Book → Audio",

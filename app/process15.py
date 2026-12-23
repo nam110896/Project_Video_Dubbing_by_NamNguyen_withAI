@@ -366,7 +366,10 @@ def resume(m, chosen=None):
             ai_manager.review_saved(m.editor, **a)
         elif mode == "translate":
             m.editor.translation_index = a["idx"]
-            m.editor.translate(a["language"])
+            if "dest" in a:
+                m.editor.last310=a
+                m.editor.translate(a["language"])
+            else:m.editor.translate(a["language"])
         elif mode == "check":
             m.editor.review()
         elif mode == "clean302":

@@ -40,7 +40,7 @@ def resume(m, p=None):
             rows, cfg = saved["rows"], saved["cfg"]
         else:
             return
-    validate(rows, v["duration"], m.ocr.conf.value())
+    validate(rows, v["duration"], None if getattr(m, "route301", "") == "mp4" else m.ocr.conf.value())
 
     voice_dir=m.workspace.voice_dir()
     def scan(j):
@@ -56,7 +56,7 @@ def resume(m, p=None):
         }.get(mode, "Tạo bản đọc")
         msg = (
             f"{cfg['backend']} • {cfg['voices']['A']} • {q['ready']}/{len(rows)} dòng có sẵn.\n"
-            f"Cần tạo {q['requests']} câu riêng biệt. Sau đó sẽ căn và ghép lại âm thanh.\n"
+            f"Cần {q['requests']} lượt tạo câu riêng biệt. Sau đó sẽ căn và ghép lại âm thanh.\n"
             f"Tiếp tục • {target}?"
         )
         m.status.setText(msg.splitlines()[0])

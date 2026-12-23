@@ -55,7 +55,11 @@ class Lab(Page):
         self.secret.setPlaceholderText("OpenAI / Gemini / Claude • chỉ trong phiên")
         self.google_key = QLineEdit()
         self.google_key.setEchoMode(QLineEdit.Password)
-        self.google_key.setPlaceholderText("Khóa Cloud Translation v2 • chỉ trong phiên")
+        self.google_key.setPlaceholderText("Google Cloud Translation API key")
+        self._cloud_session = ""
+        self._cloud_loaded = False
+        self._cloud_error = False
+        self.cloud_status = label("")
         self.prompt = QLineEdit("Giữ tên riêng và cách xưng hô nhất quán.")
         self.batch = number(1, 100, 16, 1, 0)
         self.context = number(1024, 65536, 8192, 1024, 0)
@@ -63,6 +67,11 @@ class Lab(Page):
         self.credentials = QWidget()
         keys = QFormLayout(self.credentials)
         keys.addRow("Google Cloud", self.google_key)
+        actions = QHBoxLayout()
+        actions.addWidget(btn("Lưu khóa", lambda: self.save_cloud(self.google_key)))
+        actions.addWidget(btn("Quên khóa", lambda: self.forget_cloud(self.google_key)))
+        keys.addRow(actions)
+        keys.addRow(self.cloud_status)
         keys.addRow("API khác", self.secret)
         self.box.addWidget(self.credentials)
         self.advanced = QGroupBox("So sánh model và thiết lập nâng cao")
@@ -97,8 +106,66 @@ class Lab(Page):
         self.source.textChanged.connect(self.source_changed)
         self.show_credentials()
 
+    def cloud_value(self, field):
+        return field.text().strip() or self._cloud_session
+
+    def cloud_refresh(self, field):
+        if not self._cloud_loaded and not getattr(self.m,"background30",False):
+            try:
+                self._cloud_session = gm.translation_credential()
+            except (OSError, ValueError):
+                self._cloud_error = True
+            self._cloud_loaded = True
+        for w in (self.google_key, field):
+            w.setPlaceholderText("*****" if self._cloud_session else "Google Cloud Translation API key")
+        self.cloud_status.setText(self.cloud_message())
+
+    def cloud_message(self):
+        if self._cloud_error:
+            return "Không truy cập được kho khóa Windows. Khóa mới chỉ dùng trong phiên này."
+        return "Đã lưu khóa trên Windows" if self._cloud_session else "Khóa sẽ được lưu trên Windows khi xác nhận dịch."
+
+    def save_cloud(self, field):
+        raw = field.text().strip()
+        if not raw and self._cloud_session:
+            return True
+        try:
+            gm.validate_key(raw)
+        except ValueError as exc:
+            self.m.info(str(exc))
+            return False
+        try:
+            gm.translation_credential("save", raw)
+            self._cloud_error = False
+        except (OSError, ValueError):
+            self._cloud_error = True
+            self.m.info(self.cloud_message())
+        self._cloud_loaded = True
+        self._cloud_session = raw
+        field.clear()
+        self.google_key.clear()
+        self.cloud_refresh(field)
+        return True
+
+    def forget_cloud(self, field):
+        if not self.m.ask("Xóa khóa Google Cloud Translation đã lưu trên máy này?"):
+            return
+        try:
+            gm.translation_credential("delete")
+        except OSError:
+            self.m.info("Không xóa được khóa khỏi Windows. Hãy kiểm tra Credential Manager.")
+            return
+        self._cloud_loaded = True
+        self._cloud_error = False
+        self._cloud_session = ""
+        self.google_key.clear()
+        field.clear()
+        self.cloud_refresh(field)
+
     def show_credentials(self, *_):
         providers = [self.model.currentText(), *self.extra.text().split(";")]
+        if any(p.strip() == gm.CLOUD for p in providers):
+            self.cloud_refresh(self.google_key)
         self.credentials.setVisible(any(p.strip() == gm.CLOUD or p.strip().startswith(("OpenAI/", "Gemini/", "Claude/")) for p in providers))
 
     def source_changed(self):
@@ -359,7 +426,9 @@ class Lab(Page):
         if mode == "sample":
             only = {r["id"] for r in doc.rows[:10]}
         if saved_only is not None:only=set(saved_only)
-        cloud_key = self.google_key.text().strip()
+        if gm.CLOUD in models:
+            self.cloud_refresh(self.google_key)
+        cloud_key = self.cloud_value(self.google_key)
         notices = []
         for k, model in enumerate(models):
             if model != gm.CLOUD:
@@ -380,6 +449,8 @@ class Lab(Page):
         if notices and not self.m.ask(
             "\n\n".join(notices + ["Gửi lời thoại đến Google để dịch sang tiếng Việt?"])
         ):
+            return
+        if notices and not self.save_cloud(self.google_key):
             return
         key = self.secret.text()
         if any(x.startswith(("Claude/", "Gemini/", "OpenAI/")) for x in models):

@@ -11,7 +11,7 @@ LANG = {
     "Trung phồn thể": "zh-TW",
     "Nhật": "ja",
     "Hàn": "ko",
-    "Anh": "en",
+    "Anh": "en", "Tây Ban Nha":"es","Pháp":"fr","Đức":"de",
 }
 GOOGLE = "Google Dịch • Cloud Translation"
 URL = "https://translation.googleapis.com/language/translate/v2"
@@ -25,10 +25,10 @@ def source_text(r):
     return s
 
 
-def google(texts, code, key):
+def google(texts, code, key, target="vi"):
     import requests
 
-    body = dict(q=texts, target="vi", format="text")
+    body = dict(q=texts, target=target, format="text")
     if code:
         body["source"] = code
     try:
@@ -64,47 +64,60 @@ def google(texts, code, key):
         ) from None
 
 
-def translate(rows, lang, provider, key, job):
+def translate(rows, lang, provider, key, job, target="vi"):
     with local_review.builtin.engine(provider, job):
-        return _translate(rows, lang, provider, key, job)
+        return _translate(rows, lang, provider, key, job,target)
 
 
-def _translate(rows, lang, provider, key, job):
+def _translate(rows, lang, provider, key, job, target="vi"):
     import json
     from config.settings import digest
     from .subtitle_manager import atomic
     texts = [source_text(r) for r in rows]
-    local=getattr(job,"checkpoint",None)
-    keyset=digest([lang,provider,texts,[r["speaker"] for r in rows]]) if local else None
+    local=getattr(job,"translation_cache310",None) or getattr(job,"checkpoint",None)
+    keyset=digest([lang,target,provider,texts,[r["speaker"] for r in rows]]) if local else None
     if not texts or lang not in LANG:
         raise ValueError("Cần phụ đề và ngôn ngữ nguồn.")
     offline = provider == nmt.NAME
+    from . import google_modes as gm
     cloud = provider == GOOGLE
+    web = provider == gm.FREE
+    if target not in set(LANG.values())-{""} or LANG[lang]==target:raise ValueError("Kiểm tra cặp ngôn ngữ.")
+    if offline and (target!="vi" or lang not in nmt.PAIRS):raise ValueError("NMT • Chọn ngôn ngữ nguồn được hỗ trợ → Việt.")
     job.check()
     if cloud:
         if not key or not key.isascii() or any(c.isspace() for c in key):
             raise ValueError("Kiểm tra khóa Google Cloud Translation.")
-    elif not offline:
+    elif not offline and not web:
         local_review.check(provider, job)
     groups = []
 
     def batch(a, b):
         job.check()
-        job.report(a / len(rows), f"Dịch sang Việt • {a + 1}–{b}/{len(rows)}")
+        job.report(a / len(rows), f"Dịch → {target} • {a + 1}–{b}/{len(rows)}")
         private=local/(digest([keyset,a,b])+".json") if local else None
         if private and private.is_file():
             translated=json.loads(private.read_text("utf8"))
         elif offline:
             translated = nmt.translate_texts(texts[a:b], lang, job)
         elif cloud:
-            translated = google(texts[a:b], LANG[lang], key)
+            translated = google(texts[a:b], LANG[lang], key,target)
+        elif web:
+            import requests,time
+            translated=[]
+            with requests.Session() as client:
+                client.trust_env=False
+                for text in texts[a:b]:
+                    job.check()
+                    translated.append(gm.web(client,text,LANG[lang],target))
+                    time.sleep(1)
         else:
             data = dict(
                 truoc=[r["text"][:150] for _, r in groups[-3:]],
                 duyet={str(i + 1): [rows[i]["speaker"], texts[i]] for i in range(a, b)},
                 sau=[t[:150] for t in texts[b : b + 3]],
             )
-            result = local_review.infer(provider, data, job, PROMPT + lang)
+            result = local_review.infer(provider, data, job, PROMPT.replace("tiếng Việt","ngôn ngữ "+target) + lang)
             if not result or any(not s.strip() for s in result.values()):
                 if b - a == 1:
                     raise ValueError(
@@ -127,7 +140,7 @@ def _translate(rows, lang, provider, key, job):
                 )
             r = rows[i]
             risk = (
-                bool(re.search(r"[぀-ヿ一-鿿가-힣]", t))
+                (target in ("vi","en") and bool(re.search(r"[぀-ヿ一-鿿가-힣]", t)))
                 or re.findall(r"\d+", texts[i]) != re.findall(r"\d+", t)
                 or t.casefold() == texts[i].casefold()
                 or t == "?"

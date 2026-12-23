@@ -67,11 +67,10 @@ def clean(source):
 def split(source,smart=True):
     from .book27 import split_text,boundary,validate_segments
     text,notes=clean(source) if smart else (source,[])
-    rows=[]
-    for row in split_text(text):
-        parts=list(language_parts(row['text']))
-        for n,(lang,s) in enumerate(parts):
-            rows.append(dict(text=s,lang=lang,pause=row['pause'] if n==len(parts)-1 else boundary(s.split()[-1])))
+    rows=split_text(text)
+    for row in rows:
+        tags={lang for lang,_ in language_parts(row['text'])}
+        row['lang']=next(iter(tags)) if len(tags)==1 else 'auto'
     validate_segments(rows)
     return rows,notes
 
@@ -106,7 +105,7 @@ def generate_ordered(tasks,secret,job,stats,allowed,retry):
                 engine=None
                 for i,(path,text,opts) in enumerate(group):
                     job.check()
-                    if not valid(path):
+                    if not valid(path) or getattr(job,"regenerate",False):
                         if not model.is_file() or not model.with_suffix('.onnx.json').is_file():
                             raise ValueError("Thiếu Piper English. Chọn Cài giọng Anh hoặc chọn Edge TTS.")
                         if engine is None:engine=PiperVoice.load(str(model),use_cuda=False)
@@ -144,3 +143,9 @@ def guess(text):
     scores=sorted((sum(p.get(g,-13) for g in grams)/len(grams),lang) for lang,p in PROFILES.items())
     best,lang=scores[-1]
     return lang if best>-10 and best-scores[-2][0]>.56 else None
+
+def require_english():
+    from config.settings import DATA
+    p=DATA/"English"/"en_US-lessac-medium.onnx"
+    if not all(x.is_file() and x.stat().st_size for x in (p,p.with_suffix(".onnx.json"))):
+        raise ValueError("Thiếu Piper English. Chọn Cài giọng Anh hoặc chọn Edge TTS.")

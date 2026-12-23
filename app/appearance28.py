@@ -1,9 +1,10 @@
 """Translate presentation only. Preserve project keys, input text and model IDs."""
 from PySide6.QtCore import QSettings,QEvent,QObject,Qt
-from PySide6.QtWidgets import (QLabel,QAbstractButton,QGroupBox,QTableWidget,QComboBox,
+from PySide6.QtWidgets import (QDialog,QLineEdit,QPlainTextEdit,QLabel,QAbstractButton,QGroupBox,QTableWidget,QComboBox,
     QStyledItemDelegate,QStylePainter,QStyleOptionComboBox,QStyle,QHBoxLayout,QWidget,QApplication,QMessageBox)
 from .english28 import TEXT
-TEXT.update({"Tải giọng Anh":"Download English voice",'Đọc sách':'Audiobook','Đọc chữ':'OCR','Biên tập':'Editor','Giọng AI':'AI Voice','Xuất':'Export','Thử giọng':'Voice preview',
+TEXT.update({"Chỉ dòng gộp":"Merged rows only","Chỉ dòng xóa":"Deleted rows only","Lọc liên kết, số rời và ký tự nhiễu":"Remove links, standalone numbers and OCR noise",
+"Cân bằng và Chuyên sâu chọn sẵn các sửa đổi, xóa nhiễu và gộp trùng ở mốc đầu. Bỏ chọn để giữ dòng gốc. An toàn chỉ chuẩn hóa và gợi ý.":"Balanced and Deep preselect repairs, noise removal and duplicate merges at the earliest time. Uncheck to keep originals. Safe normalizes and suggests only.","Thử giọng • VI / EN":"Voice preview • VI / EN","Câu mẫu Việt":"Vietnamese sample","Tải và cài giọng Anh":"Download and install English voice","Đã cài Piper English":"Piper English installed","Tải giọng Anh":"Download English voice",'Đọc sách':'Audiobook','Đọc chữ':'OCR','Biên tập':'Editor','Giọng AI':'AI Voice','Xuất':'Export','Thử giọng':'Voice preview',
  'Anh':'English','Anh • Đa khung':'English • Multi-frame','Việt tự động':'Vietnamese • Auto','Việt • Đa khung':'Vietnamese • Multi-frame','Việt HD':'Vietnamese HD',
  'Trung giản thể':'Chinese (Simplified)','Trung phồn thể':'Chinese (Traditional)','Hàn':'Korean','Nhật':'Japanese',
  'Đoạn đọc':'Text','Số chữ':'Words','Ngắt':'Pause','STT':'No.','Lời thoại':'Dialogue','Trạng thái':'Status',
@@ -40,7 +41,14 @@ QProgressBar::chunk {background:#56c6b2}
 TEXT.update({"MP4 • Giọng AI nâng cao":"MP4 • Advanced AI voice","Rà Soát OCR":"Review OCR","Quét phụ đề + Thanh lọc":"Scan and clean subtitles"})
 def translate(s):
     if s in TEXT:return TEXT[s]
-    for a,b in (('MP4 Bình thường','Standard MP4'),('MP4 Nhanh','Fast MP4'),('Đã xuất •','Exported •'),('Không thành công','Failed'),('Lỗi:','Error:'),('Bước gần nhất','Last step'),('Thời gian xử lý','Elapsed'),('Đã chạy','Elapsed'),('Còn khoảng','Remaining'),('Đang ước tính…','Estimating…'),('đoạn • Tối đa 15 chữ/đoạn','segments • Up to 15 words each'),('Xóa đã chọn','Delete selected'),('lần/giây','scans/s'),('Tạo giọng và xuất','Generate and export'),('Âm gốc','Original audio'),('Dùng thông số trong Trộn âm','Use Audio Mix settings'),('Đã lưu dự án sách','Book project saved'),('Dừng tại Biên tập','Stop at Editor'),('Đã giữ tiến độ sách','Book progress saved'),('Bỏ đầu/cuối','Skip intro/outro'),('tin cậy','confidence'),('Vùng chữ (trái/trên/phải/dưới)','Region (left/top/right/bottom)'),('Gộp OCR','Merge OCR'),('Lọc rác','Filter noise'),('Thanh lọc trước/sau','Clean before/after'),('Tắt','Off'),('Bật','On')):
+    s=s.replace("% + giọng 100%. Tự lưu âm thanh mỗi 5 phút phim và dùng lại khi xuất tiếp. Giữ hình H.264, HEVC hoặc AV1 khi tương thích.","% + 100% narration. Audio is cached every five minutes. Compatible H.264, HEVC and AV1 streams are copied.")
+    for suffix in (" (%)"," %"):
+        if s.endswith(suffix) and s[:-len(suffix)] in TEXT:
+            return TEXT[s[:-len(suffix)]]+suffix
+    for a,b in ((" • dự kiến "," • estimated "),(" câu cùng lúc. Chỉnh tại Property."," concurrent lines. Adjust in Property."),(" • trần đã đặt "," • configured limit "),(" • máy dự kiến chạy "," • estimated "),(" câu cùng lúc."," concurrent lines."),(" câu, "," lines, "),(" ký tự. "," characters. "),("Có thể tính phí kể cả khi dừng. App không biết hạn mức còn lại.","Charges may apply even if you stop. Remaining quota is unknown.")):
+        s=s.replace(a,b)
+    if "\n" in s:return "\n".join(translate(line) for line in s.split("\n"))
+    for a,b in (("Auto Process • Tạo giọng và xuất MP4 ","Auto Process • Generate speech and export MP4 "),("Bình thường","Standard"),("Nhanh • Âm gốc ","Fast • Original audio "),("% + giọng lồng 100%. Áp dụng cho cả xuất thủ công và Auto Process.","% + narration 100%. Applies to manual export and Auto Process."),("Dự kiến theo bộ đọc (các vai dùng chung) • ","Estimated concurrency by engine (shared by roles) • "),("Vùng né watermark • ","Watermark exclusion • "),(" dòng   •   "," lines   •   "),(" ký tự   →   Tiếng Việt"," characters   →   Vietnamese"),("Gửi ","Send "),(" ký tự phụ đề đến Google Cloud Translation để dịch? Có thể phát sinh phí. Hủy giữa chừng vẫn có thể tính phí phần đã gửi."," subtitle characters to Google Cloud Translation? Charges may apply even if you cancel."),(" quy tắc • "," rules • "),(" chờ duyệt • "," pending • "),(" đã học • "," learned • "),(" kết quả"," results"),("Việt • Đa khung","Vietnamese • Multi-frame"),("Nhanh","Fast"),('MP4 Bình thường','Standard MP4'),('MP4 Nhanh','Fast MP4'),('Đã xuất •','Exported •'),('Không thành công','Failed'),('Lỗi:','Error:'),('Bước gần nhất','Last step'),('Thời gian xử lý','Elapsed'),('Đã chạy','Elapsed'),('Còn khoảng','Remaining'),('Đang ước tính…','Estimating…'),('đoạn • Tối đa 15 chữ/đoạn','segments • Up to 15 words each'),('Xóa đã chọn','Delete selected'),('lần/giây','scans/s'),('Tạo giọng và xuất','Generate and export'),('Âm gốc','Original audio'),('Dùng thông số trong Trộn âm','Use Audio Mix settings'),('Đã lưu dự án sách','Book project saved'),('Dừng tại Biên tập','Stop at Editor'),('Đã giữ tiến độ sách','Book progress saved'),('Bỏ đầu/cuối','Skip intro/outro'),('tin cậy','confidence'),('Vùng chữ (trái/trên/phải/dưới)','Region (left/top/right/bottom)'),('Gộp OCR','Merge OCR'),('Lọc rác','Filter noise'),('Thanh lọc trước/sau','Clean before/after'),('Tắt','Off'),('Bật','On')):
         s=s.replace(a,b)
     return s
 
@@ -79,6 +87,7 @@ class Appearance(QObject):
         self.apply()
 
     def update_label(self,w):
+        if w is getattr(self.m.editor,"source310",None):return
         group=isinstance(w,QGroupBox)
         s=w.title() if group else w.text()
         old,last=self.labels.get(w,(s,s))
@@ -104,9 +113,17 @@ class Appearance(QObject):
             try:h.setText(translate(s) if self.en else s)
             except RuntimeError:pass
         for w in self.combos:w.setProperty('english28',self.en);w.update()
-        for w in (m.book.source,):
+        for w in m.findChildren(QLineEdit)+m.findChildren(QPlainTextEdit):
+            if not w.placeholderText() or w is m.lab.google_key:continue
             s=w.property('original_hint') or w.placeholderText()
             w.setProperty('original_hint',s);w.setPlaceholderText(translate(s) if self.en else s)
+
+    def owns_dialog(self,w):
+        # A child window can have an owner without being a visual descendant.
+        while w is not None:
+            if w is self.m:return True
+            w=w.parent()
+        return False
 
     def eventFilter(self,w,e):
         if self.en:
@@ -119,8 +136,23 @@ class Appearance(QObject):
                 return True
             if e.type() in (QEvent.Show,QEvent.Paint) and isinstance(w,(QLabel,QAbstractButton)) and w in self.labels:
                 self.update_label(w)
-            if e.type()==QEvent.Show and isinstance(w,QMessageBox) and w.parent()==self.m:
-                w.setText(translate(w.text()))
+            if e.type() in (QEvent.Show,QEvent.Paint) and isinstance(w,(QAbstractButton,QLabel)) and w not in self.labels and isinstance(w.window(),QDialog) and self.owns_dialog(w):
+                value = TEXT.get(w.text())
+                if value and value != w.text():w.setText(value)
+            if e.type()==QEvent.Show and isinstance(w,QDialog) and self.owns_dialog(w):
+                w.setWindowTitle(translate(w.windowTitle()))
+                if isinstance(w,QMessageBox):w.setText(translate(w.text()))
+                for group in w.findChildren(QGroupBox):group.setTitle(translate(group.title()))
+                for table in w.findChildren(QTableWidget):
+                    for i in range(table.columnCount()):
+                        h=table.horizontalHeaderItem(i)
+                        if h:h.setText(translate(h.text()))
+                for field in w.findChildren(QLineEdit)+w.findChildren(QPlainTextEdit):
+                    field.setPlaceholderText(translate(field.placeholderText()))
+                for c in w.findChildren(QComboBox):
+                    if not c.isEditable() and not c.property("english28") and any(c.itemText(i) in TEXT for i in range(c.count())):
+                        c.setItemDelegate(Choices(c))
+                        c.setProperty("english28",True)
         return False
 
 TEXT.update({"Thanh lọc V2":"Transcript Cleaning V2","Cập nhật dữ liệu Thanh lọc":"Update cleaning data",

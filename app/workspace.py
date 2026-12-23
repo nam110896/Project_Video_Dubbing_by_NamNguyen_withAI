@@ -288,7 +288,7 @@ class Workspace(Page):
             self.refresh_known(self.portable or self.home)
             self.note.setText(str(self.portable or self.home))
             if not self.portable:
-                self.m.setWindowTitle(TITLE + "  •  3.0.2  •  " + self.home.name)
+                self.m.setWindowTitle(TITLE + "  •  3.1.4  •  " + self.home.name)
             if hasattr(self.m, "project_location"):
                 self.m.project_location.setText(str(self.portable or self.home))
             p = self.home / "project.json"
@@ -377,7 +377,10 @@ class Workspace(Page):
                 rows = m.editor.rows()
                 if m.video:
                     state["video"] = m.video
-                    info = save_rows(self.home, state, rows)
+                    # A transcript-only FIFO worker reads the user's source verbatim.
+                    # Keep the original metadata, spacing, timecodes and history.
+                    if getattr(m, "route301", "") != "mp4":
+                        info = save_rows(self.home, state, rows)
                 else:
                     p = self.home / "transcript.json"
                     if p.exists() and read(p)["rows"] != rows:

@@ -7,7 +7,11 @@ from tts.google_tts import Google
 class Studio(Page):
     def __init__(self, m):
         super().__init__(m)
-        title(self.box, "04   Phòng thu giọng Việt")
+        title(self.box, "04   AI Voice")
+        self.language=combo(["Vietnamese","English"])
+        self.voice_memory={}
+        self.lang_status=label("")
+        row(self.box,label("Language"),self.language,self.lang_status)
         self.backend = combo(
             ["VieNeu-TTS", "Piper", "Edge TTS", "Azure", "Google", "Local API"]
         )
@@ -97,6 +101,7 @@ class Studio(Page):
                 lambda: m.generate(True, True),
             )
         )
+        self.language.currentIndexChanged.connect(self.switch310)
         self.backend.currentIndexChanged.connect(self.change)
         self.preset.currentIndexChanged.connect(self.apply)
         self.change()
@@ -124,8 +129,30 @@ class Studio(Page):
         super().showEvent(event)
         self.refresh_workers()
 
+    def switch310(self,index):
+        self.voice_memory[1-index]=(self.backend.currentText(),[w.currentText() for w in self.voices.values()])
+        kind,names=self.voice_memory.get(index,("Piper" if index else "VieNeu-TTS",[]))
+        self.backend.model().item(0).setEnabled(not index)
+        if self.backend.currentText()==kind:self.change()
+        else:self.backend.setCurrentText(kind)
+        for w,name in zip(self.voices.values(),names):
+            if name and w.findText(name)>=0:w.setCurrentText(name)
+
+    def ready310(self,interactive=False):
+        if self.backend.currentText()=="Local API" and not self.local_model.text().strip():raise ValueError("Local API • Model")
+        if self.language.currentIndex()==1 and self.backend.currentText()=="Piper":
+            from core.reader28 import require_english
+            try:require_english()
+            except ValueError:
+                if not interactive or not self.m.book.install_en(False):raise
+                require_english()
+        if not self.voices["A"].currentText().strip():raise ValueError("Chưa chọn giọng.")
+
     def change(self, *a):
         kind = self.backend.currentText()
+        if self.language.currentIndex() and kind=="VieNeu-TTS":
+            self.backend.setCurrentText("Piper")
+            return
         for w in (self.key, self.region):
             w.setVisible(kind == "Azure")
         self.local_model.setVisible(kind == "Local API")
@@ -151,7 +178,20 @@ class Studio(Page):
         self.pitch.setValue(0)
         from tts.multi import voices
 
-        self.load_names(AZURE if kind == "Azure" else voices(kind))
+        en=self.language.currentIndex()==1
+        from core.reader28 import ENGLISH
+        choices=AZURE if kind=="Azure" else voices(kind)
+        if en:
+            choices={"Piper":[ENGLISH[0]],"Edge TTS":list(ENGLISH[1:3]),"Azure":["en-US-JennyNeural","en-US-GuyNeural","en-US-AriaNeural"]}.get(kind,[])
+        self.load_names(choices)
+        status={"Azure":"API","Google":"API","Edge TTS":"Online","Local API":"Local API"}.get(kind,"Offline")
+        if en and kind=="Piper":
+            try:self.ready310()
+            except ValueError:status="Install Piper English"
+        self.lang_status.setText(status)
+        if en:
+            self.cost.setText(kind+" • English • "+status)
+            return
         if kind in ("VieNeu-TTS", "Edge TTS"):
             self.cost.setText(
                 "VieNeu Nano • CPU ngoại tuyến"
@@ -207,13 +247,15 @@ class Studio(Page):
                 self.genders = data
                 self.load_names(sorted(data))
 
-            self.m.run(lambda j: Google(secret).voices(), loaded)
+            locale="en-US" if self.language.currentIndex() else "vi-VN"
+            self.m.run(lambda j: Google(secret).voices(locale), loaded)
 
     def cfg(self):
         if not self.low.value() <= self.rate.value() <= self.high.value():
             raise ValueError("Tốc độ ngoài giới hạn đã đặt.")
         return dict(
             backend=self.backend.currentText(),
+            **({"native_en":True} if self.language.currentIndex() else {}),
             local_model=self.local_model.text().strip(),
             voices={k: w.currentText() for k, w in self.voices.items()},
             rate=self.rate.value(),
@@ -231,6 +273,7 @@ class Studio(Page):
         )
 
     def restore(self, c):
+        self.language.setCurrentIndex(int(bool(c.get("native_en"))))
         self.backend.setCurrentText(c["backend"])
         self.local_model.setText(c.get("local_model", ""))
         for k, w in self.voices.items():

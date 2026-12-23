@@ -14,6 +14,10 @@ from core.export_names import safe_name
 from . import process15
 from .workspace import read
 
+TRANSLATION = {
+    "translate310":("Dịch transcript có sẵn","Translate existing transcript"),
+    "dub310":("Dịch transcript → Tạo giọng → MP4","Translate existing transcript → Voice → MP4"),
+}
 FLOWS = {
     "full301": (
         "Đọc chữ → Tạo transcript → AI kiểm tra → Tạo giọng AI → Xuất MP4",
@@ -27,6 +31,10 @@ FLOWS = {
     "voice": (
         "Tạo MP3 từ transcript trong Biên tập",
         "Generate MP3 from the current editor transcript",
+    ),
+    "mp4": (
+        "Tạo MP3 từ transcript rồi xuất MP4 lồng tiếng",
+        "Generate MP3 from transcript, then export dubbed MP4",
     ),
     "mux301": (
         "Ghép video với bản giọng đã tạo hoặc MP3 có sẵn",
@@ -48,12 +56,19 @@ HINTS = {
         "Mở dự án có lời thoại hoặc nhập TXT/SRT trong Biên tập. Chọn giọng ở Giọng AI.",
         "Open a transcript project or import TXT/SRT in the editor. Choose a voice in AI Voice.",
     ),
+    "mp4": (
+        "Dùng TXT/SRT trong Biên tập → MP3 → MP4. Không quét lại hoặc tạo transcript mới.",
+        "Use existing editor TXT/SRT → MP3 → MP4. No OCR or new transcript.",
+    ),
     "mux301": (
         "Chọn MP3 đã căn theo video. App sẽ dùng trực tiếp bản giọng này.",
         "Select a timed MP3. The app will reuse it without generating speech.",
     ),
 }
 
+
+FLOWS.update(TRANSLATION)
+HINTS.update(TRANSLATION)
 
 def flow_name(d, k):
     return MODES[k] + "   ·   " + d.tr3(*FLOWS[k])
@@ -105,7 +120,7 @@ class ProjectEditor(EditorWindow):
         super().__init__()
         from PySide6.QtWidgets import QGroupBox
 
-        group = QGroupBox(d.tr3("Hàng đợi • FIFO", "Queue • FIFO"))
+        group = QGroupBox("Hàng đợi • FIFO")
         box = QVBoxLayout(group)
         for key, vi, en, default in [
             (
@@ -127,20 +142,20 @@ class ProjectEditor(EditorWindow):
                 True,
             ),
         ]:
-            x = QCheckBox(d.tr3(vi, en))
+            x = QCheckBox(vi)
             x.setChecked(d.settings.value(key, default, type=bool))
             x.toggled.connect(lambda on, k=key: d.settings.setValue(k, on))
             box.addWidget(x)
         box.addWidget(
             label(
-                d.tr3(
-                    "Các tùy chọn FIFO lưu ngay. Tác vụ bị gián đoạn luôn chờ Resume.",
-                    "Queue preferences save immediately. Interrupted jobs always require Resume.",
-                )
+                "Các tùy chọn FIFO lưu ngay. Tác vụ bị gián đoạn luôn chờ Resume."
             )
         )
         box.addWidget(btn("Queue folder", lambda: folder(ROOT)))
         self.options.box.insertWidget(2, group)
+        for widget in [group,*group.findChildren(QCheckBox),*group.findChildren(QLabel)]:
+            self.appearance.widgets.append(widget)
+            self.appearance.update_label(widget)
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.setWindowTitle("Video Dubber Pro   /   " + self.tabs.tabText(page))
         self.navigation.hide()
@@ -206,7 +221,7 @@ class ProjectEditor(EditorWindow):
             top.addWidget(btn("Run now", lambda: self.submit(True)))
             top.addWidget(
                 btn(
-                    "Add to Queue" if not record else "Save to Queue",
+                    "Add to Queue" if not record or not record.get("id") else "Save to Queue",
                     lambda: self.submit(False),
                     True,
                 )
@@ -233,6 +248,15 @@ class ProjectEditor(EditorWindow):
         self.monitor30.timeout.connect(self.sync)
         self.monitor30.start(600)
         self.sync()
+
+        self.appearance.language.currentIndexChanged.connect(self.language_changed)
+
+    def language_changed(self,index):
+        self.d.set_language(index)
+        self.setWindowTitle("Video Dubber Pro   /   " + self.tabs.tabText(self.tabs.currentIndex()))
+        for i,key in enumerate(FLOWS):
+            self.mode.setItemText(i,flow_name(self.d,key))
+        if hasattr(self,"hint301"):self.flow_changed()
 
     def sync_audio(self):
         tracks = self.output.tracks
@@ -282,7 +306,7 @@ class ProjectEditor(EditorWindow):
                 raise ValueError(self.book.result_note.text())
         else:
             self.require()
-            if [w.value() for w in self.options.rect] != self.options.initial:
+            if self.mode.currentData() not in ("mp4","translate310","dub310","voice") and [w.value() for w in self.options.rect] != self.options.initial:
                 self.options.apply_roi()
             if not self.workspace.flush(True):
                 raise ValueError(self.status.text())
@@ -290,17 +314,103 @@ class ProjectEditor(EditorWindow):
 
     def submit(self, now):
         if now and self.d.current:
-            raise ValueError("FIFO đang chạy • Add to Queue")
+            if not self.ask(self.d.tr3("FIFO đang chạy. Thêm dự án này vào cuối hàng đợi?", "FIFO is busy. Add this project to the end of the queue?")):
+                return
+            now = False
+        request=None
+        if self.page30==0 and self.mode.currentData() in TRANSLATION:
+            from .translate_dialog import setup
+            from core.translate import LANG
+            render=self.mode.currentData()=="dub310"
+            if not self.editor.rows() and not self.editor.load():return
+            lang=self.ocr.engine.currentText().split(" •")[0]
+            request=setup(self.editor,lang if lang in LANG else None,True,render)
+            if not request:return
+            if render:
+                en=int(request["dest"]=="Anh")
+                if self.studio.language.currentIndex()!=en:
+                    self.studio.language.setCurrentIndex(en)
+                    self.tabs.setCurrentIndex(3)
+                    if not self.ask("Giọng AI • "+self.studio.backend.currentText()+" / "+self.studio.voices["A"].currentText()+"?"):return
+        if self.page30==0 and self.mode.currentData() in ("voice","mp4","dub310","full301"):
+            target310=Path(self.output.path.text().strip())
+            if target310.is_dir() and shutil.disk_usage(target310).free<128*1024**2:
+                self.tabs.setCurrentIndex(5)
+                raise ValueError("Không đủ dung lượng ổ xuất")
+            try:
+                self.studio.ready310(interactive=True)
+            except ValueError:
+                self.tabs.setCurrentIndex(3)
+                raise
+            if self.studio.backend.currentText() in ("Google","Azure") and self.mode.currentData() in ("voice","full301"):
+                self.tabs.setCurrentIndex(3)
+                raise ValueError("Queue • Chọn giọng offline hoặc Edge TTS.")
+        if self.page30 == 0 and self.mode.currentData() in ("mp4","dub310"):
+            if self.worker:
+                return
+            if not self.video:
+                self.choose()
+                return
+            from core.subtitle_manager import read_txt, read_srt, validate
+            from core.video_exporter import check_name
+            rows = self.editor.rows()
+            if not rows:
+                self.tabs.setCurrentIndex(2)
+                self.status.setText(self.d.tr3("Chọn transcript có sẵn để tiếp tục.", "Choose an existing transcript to continue."))
+                if not self.editor.load():return
+                rows=self.editor.rows()
+            try:
+                validate(rows, self.video["duration"])
+            except ValueError:
+                self.tabs.setCurrentIndex(2)
+                raise
+            tts = self.studio.cfg()
+            if tts["backend"] in ("Azure", "Google"):
+                self.tabs.setCurrentIndex(3)
+                choice, ok = QInputDialog.getItem(
+                    self, "Giọng AI • AI Voice",
+                    self.d.tr3("Dịch vụ có phí cần xác nhận thủ công. Chọn giọng offline cho Queue hoặc quay lại Giọng AI.",
+                               "Paid speech requires manual confirmation. Choose an offline engine for Queue or go back."),
+                    ["VieNeu-TTS", "Piper", self.d.tr3("Quay lại Giọng AI", "Back to AI Voice")], 2, False)
+                if not ok or choice not in ("VieNeu-TTS", "Piper"):
+                    return
+                self.studio.backend.setCurrentText(choice)
+                self.studio.ready310(interactive=True)
+                tts = self.studio.cfg()
+            if (tts["backend"] == "Local API" and not tts.get("local_model")) or any(
+                not (tts["voices"].get(r["speaker"]) or tts["voices"].get("A")) for r in rows
+            ):
+                self.tabs.setCurrentIndex(3)
+                self.info(self.d.tr3("Chọn giọng hoặc nhập tên model Local API trước khi thêm vào Queue.",
+                                     "Choose a voice or enter the Local API model before queuing."))
+                return
+            target = Path(self.output.path.text().strip())
+            if not target.is_absolute() or not target.is_dir() or not os.access(target, os.W_OK):
+                self.tabs.setCurrentIndex(5)
+                folder = QFileDialog.getExistingDirectory(self, self.d.tr3("Chọn thư mục xuất MP3 và MP4", "Choose MP3 and MP4 output folder"))
+                if not folder:
+                    return
+                if not os.access(folder, os.W_OK):
+                    raise ValueError("Không có quyền ghi • " + folder)
+                self.output.path.setText(folder)
+            try:
+                check_name(self.output.name.text().strip() or self.workspace.home.name, "mp4")
+            except ValueError:
+                self.tabs.setCurrentIndex(5)
+                raise
         self.save30()
         if self.page30 == self.book_index:
             b = self.book
             if b.shared.isChecked() and b.resume_button.isHidden():
                 b.copy_settings()
             rows = b.checked_rows()
+            if b.backend.currentText() in ("Azure","Google"):
+                raise ValueError("Queue • Chọn giọng offline hoặc Edge TTS.")
             if not b.preflight(rows):
                 return
             self.save30()
-            cfg = dict(options=b.book_settings(), text=digest(b.rows()))
+            if not b.consent(b.book_settings(),b.checked_rows()):return
+            cfg = dict(options=b.book_settings(), text=digest(b.rows()),book_consent310=True)
             mode = "book"
             source = b.home
             name = b.name.text() or source.name
@@ -328,10 +438,13 @@ class ProjectEditor(EditorWindow):
                 sig=signature(self.video["path"]),
                 text=digest(rows),
                 overwrite=bool(rows),
-                track=self.output.tracks.currentData(),
+                track=None if mode == "mp4" else self.output.tracks.currentData(),
             )
+            if request:
+                from core.transcript310 import identity
+                cfg.update(translation310=request,track=None,original310=identity(rows))
             if mode in ("auto","review","ocr","full301","review301"):
-                from core.cleaning302 import snapshot
+                from core.cleaning302 import snapshot314 as snapshot
                 cfg["cleaning302"]=snapshot(self.options.cleaning302.currentData(),self.editor.names)
             if mode == "mux301":
                 from core import narration
@@ -390,7 +503,7 @@ class Dashboard(QMainWindow):
             self.singleton = False
         self.pref = QSettings("VietDubPro", "Appearance28")
         self.en = self.pref.value("language", 0, type=int)
-        self.setWindowTitle("Video Dubber Pro   •   3.0.2")
+        self.setWindowTitle("Video Dubber Pro   •   3.1.4")
         screen = QApplication.primaryScreen().availableGeometry()
         self.resize(min(1300, screen.width() - 24), min(785, screen.height() - 50))
         self.current = self.editor = self.proc = None
@@ -398,13 +511,16 @@ class Dashboard(QMainWindow):
         self.stats = Monitor()
         self.ids = []
         self.theme()
-        t = self.tr3
+        pairs = {}
+        def t(vi,en):
+            pairs[vi] = pairs[en] = (vi,en)
+            return self.tr3(vi,en)
         central = QWidget()
         self.setCentralWidget(central)
         body = QVBoxLayout(central)
         body.setContentsMargins(24, 20, 24, 18)
         body.setSpacing(14)
-        brand = label("Video Dubber Pro   /   3.0.2")
+        brand = label("Video Dubber Pro   /   3.1.4")
         brand.setStyleSheet("font-size:23px;font-weight:700")
         self.machine = label("")
         self.machine.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
@@ -521,6 +637,7 @@ class Dashboard(QMainWindow):
         bars.addWidget(self.progress, 2)
         body.addLayout(bars)
         body.addWidget(self.total)
+        self.language_pairs = [(w,pairs[w.text()]) for w in self.findChildren(QPushButton)+self.findChildren(QLabel) if w.text() in pairs]
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.timer.start(900)
@@ -542,6 +659,14 @@ class Dashboard(QMainWindow):
         if QApplication.primaryScreen().availableGeometry().height() < 830:
             sheet += "QPushButton {padding:5px 8px;font-size:13px;} QFrame#card {padding:1px;}"
         self.setStyleSheet(sheet)
+
+    def set_language(self,index):
+        self.en = int(index == 1)
+        for widget,pair in self.language_pairs:
+            widget.setText(pair[self.en])
+        self.table.setHorizontalHeaderLabels(["#",self.tr3("Dự án","Project"),"Mode",self.tr3("Trạng thái","Status"),"%"])
+        self.refresh()
+        self.describe()
 
     def tr3(self, vi, en):
         return en if self.en else vi
@@ -590,7 +715,8 @@ class Dashboard(QMainWindow):
                     str(n + 1),
                     r["name"],
                     MODES[r["mode"]],
-                    STATES[r["status"]][bool(self.en)],
+                    (self.tr3("Chờ bạn chọn", "Needs input") if r["status"] == "paused"
+                     and r["note"].startswith("Chờ bạn chọn") else STATES[r["status"]][bool(self.en)]),
                     str(r["pct"]) + "%",
                 )
             ):
@@ -630,10 +756,10 @@ class Dashboard(QMainWindow):
         self.progress.setValue(job["pct"] if job else 0)
         if job:
             self.setWindowTitle(
-                f"Video Dubber Pro 3.0.2   •   {ids.index(job['id'])+1}/{len(ids)}   •   {job['name']}   •   {job['pct']}%"
+                f"Video Dubber Pro 3.1.4   •   {ids.index(job['id'])+1}/{len(ids)}   •   {job['name']}   •   {job['pct']}%"
             )
         else:
-            self.setWindowTitle("Video Dubber Pro   •   3.0.2")
+            self.setWindowTitle("Video Dubber Pro   •   3.1.4")
         self.running.setText(
             (job["name"] + "   /   " + job["note"])[:175]
             if job
@@ -794,7 +920,7 @@ class Dashboard(QMainWindow):
         f = Path(f).resolve()
         name = name or f.stem
         key = "project-" + safe_name(name)[:45] + "-" + uuid.uuid4().hex[:10]
-        from core.cleaning302 import snapshot
+        from core.cleaning302 import snapshot314 as snapshot
         return self.db.add(
             name, mode, f, dict(batch=key, settings=cfg, video=str(f), sig=signature(f),cleaning302=snapshot(cfg.get("cleaning_mode","balanced")))
         )
@@ -807,6 +933,10 @@ class Dashboard(QMainWindow):
         f = QFileDialog.getOpenFileName(
             self, "Video", "", "Video (*.mp4 *.mkv *.mov *.avi *.m4v *.webm)"
         )[0]
+        if f and r["mode"] in ("mp4","voice","translate310","dub310"):
+            # A copied transcript job must never silently turn into full OCR.
+            self.open(0, f, record=dict(r, id=None, name=Path(f).stem))
+            return
         if f:
             self.refresh(
                 self.add_video(
@@ -840,7 +970,7 @@ class Dashboard(QMainWindow):
             for r in self.selected()
             if r["status"] == "waiting"
             and not r["marker"]
-            and r["mode"] not in ("book", "resume")
+            and r["mode"] not in ("book", "resume","dub310","translate310")
         ]
         if not jobs:
             return
@@ -1091,6 +1221,22 @@ class Dashboard(QMainWindow):
         if not self.active:
             self.summary30()
         self.current = None
+        if r and r["status"] == "paused" and r["note"].startswith("Chờ bạn chọn") and not self.quitting:
+            # Non-modal so the next unrelated project can run.
+            box = QMessageBox(self)
+            box.setAttribute(Qt.WA_DeleteOnClose)
+            box.setWindowTitle(self.tr3("Queue • Chờ bạn chọn", "Queue • Needs input"))
+            box.setTextFormat(Qt.PlainText)
+            box.setText(r["name"] + "\n" + r["note"])
+            edit = box.addButton(self.tr3("Mở chỉnh sửa", "Edit project"), QMessageBox.AcceptRole)
+            box.addButton(self.tr3("Để sau", "Later"), QMessageBox.RejectRole)
+            def respond(button):
+                item = self.db.get(i)
+                if button == edit and item and item["status"] == "paused" and not self.editor:
+                    self.refresh(i)
+                    self.edit()
+            box.buttonClicked.connect(respond)
+            box.show()
         self.proc.deleteLater()
         self.proc = None
         self.refresh()

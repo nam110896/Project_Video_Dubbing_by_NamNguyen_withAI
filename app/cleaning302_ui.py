@@ -57,7 +57,7 @@ class Dictionary(QDialog):
         self.reload()
 
     def reload(self):
-        self.pack=engine.read_pack()
+        self.pack=engine.enriched(engine.read_pack())
         self.protected.setPlainText("\n".join(self.pack.get("protected",[])))
         self.refresh()
 
@@ -161,12 +161,14 @@ def preview(editor):
     mode=mode_box()
     mode.setCurrentIndex(m.options.cleaning302.currentIndex())
     box.addWidget(mode)
-    box.addWidget(label("Giữ nguyên mốc và vai. Các câu nghi vấn, số, câu ngắn hoặc trùng lặp sẽ được đánh dấu để duyệt."))
+    box.addWidget(label("Cân bằng và Chuyên sâu chọn sẵn các sửa đổi, xóa nhiễu và gộp trùng ở mốc đầu. Bỏ chọn để giữ dòng gốc. An toàn chỉ chuẩn hóa và gợi ý."))
     merge=QCheckBox("Phát hiện câu trùng • 70% • trong 5 giây");merge.setChecked(True);box.addWidget(merge)
+    noise=QCheckBox("Lọc liên kết, số rời và ký tự nhiễu");noise.setChecked(True);box.addWidget(noise)
     row(box,btn("Cập nhật dữ liệu",lambda:open_dictionary(d)),btn("Hủy",d.reject),btn("Xem trước thanh lọc",d.accept,True))
     if not d.exec():d.deleteLater();return
     m.options.cleaning302.setCurrentIndex(mode.currentIndex())
-    cfg=engine.snapshot(mode.currentData(),editor.names)
+    cfg=engine.snapshot314(mode.currentData(),editor.names)
+    cfg["noise314"]=noise.isChecked()
     selected_merge=merge.isChecked()
     d.deleteLater()
     model=m.deep_model.currentText().strip().removeprefix("Ollama/")
@@ -176,13 +178,17 @@ def preview(editor):
 def execute_preview(editor,cfg,selected_merge,model):
     m=editor.m
     rows=editor.rows()
+    if cfg["mode"]=="deep" and getattr(m,"dashboard_busy",lambda:False)():
+        if not m.ask("FIFO đang dùng AI. Xem trước bằng chế độ Cân bằng? Dự án vẫn giữ Chuyên sâu khi chạy trong Queue."):
+            return
+        cfg=dict(cfg,mode="balanced")
     from .review33 import Details
     def done(decisions):
         dialog=Details(editor,rows,[(x["group"],x["best"]) for x in decisions],cleaning=decisions,cleaning_cfg=cfg)
         dialog.exec();dialog.deleteLater()
     names=editor.names
     def action(job):
-        decisions=engine.analyze(rows,cfg,merge=selected_merge,job=job)
+        decisions=engine.analyze(rows,cfg,merge=selected_merge,noise=cfg.get("noise314",True),job=job)
         if cfg["mode"]=="deep":
             from core import local_review as ai,builtin_qwen as q,ai_inventory as inv
             from core.context_review import parse_names
@@ -198,4 +204,4 @@ def execute_preview(editor,cfg,selected_merge,model):
                         decision["suggestion"]+=" | AI: "+after["text"]
                         decision["proposed"]=after["text"]
         return decisions
-    m.run(action,done,stage="clean302",args=dict(cfg=cfg,selected_merge=selected_merge,model=model),no_retry=cfg["mode"]!="deep")
+    m.run(action,done,stage="clean302",args=dict(cfg=cfg,selected_merge=selected_merge,model=model),no_retry=cfg["mode"]!="deep",preparation=cfg["mode"] in ("safe","balanced"))

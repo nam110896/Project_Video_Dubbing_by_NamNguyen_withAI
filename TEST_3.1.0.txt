@@ -1,0 +1,20 @@
+VIDEO DUBBER PRO 3.1.0 — Kiểm thử gói nâng cấp từ 3.0.5
+
+Môi trường Linux x86-64, Python 3.12. Kiểm tra cú pháp app, core, tts và tests.
+26 kiểm thử tự động đạt. Chạy từ thư mục mã nguồn với PYTHONPATH trỏ vào tests.
+python -m unittest test_queue303_store test_queue304 test_release305 test_release310
+
+Mẫu người dùng (không kèm nội dung riêng tư trong ZIP)
+• youtube_tráncript.txt — 15 đoạn, 6 tiêu đề chương được bỏ, nhận diện tiếng Anh.
+• youtube_tráncript2.txt và youtube_tráncript3.txt — trùng nhau, mỗi mẫu có 349 mốc, giữ 348 đoạn có lời. Bỏ mốc cuối chỉ chứa [âm nhạc].
+• googledrive-vi-asr.vtt — 1.035 đoạn, xử lý 970 cặp chồng nhau. 3 phần trùng từ ở ranh giới được đánh dấu. Kiểm tra lại khi thu âm.
+• Không còn thời gian chồng nhau giữa hai đoạn liên tiếp trong 4 kết quả. Dùng trần 6.000 giây để thử đọc vì không kèm video gốc. Không xác nhận khớp âm thanh bằng tai.
+
+Gói cập nhật
+• 8 kịch bản giả lập API Win32 trên Linux chạy mã máy EXE. Cài bình thường, cài tiếp bản cập nhật một phần, sai phiên bản, tệp đã chỉnh, đang mở app, hủy, lỗi di chuyển tệp và lỗi ghi Registry. Kiểm tra dữ liệu sau chạy và chạy lại sau thành công.
+• 27 tệp Python thay đổi hoặc thêm mới được so khớp giữa EXE và ZIP.
+• Gói chưa ký số. Không kèm model. Chưa thử cài trên Windows thật.
+
+Giới hạn
+• Kiểm thử Google Cloud dùng phản hồi mô phỏng, không gửi phụ đề ra ngoài. Chưa gọi dịch vụ trực tuyến thật, chưa chạy giao diện PySide6, nghe thử giọng hoặc đo hiệu năng trên máy A/B. Chưa chạy toàn bộ bộ test cũ yêu cầu Qt, pytest và model cục bộ.
+• Khi kiểm tra trên Windows, hãy lưu dự án, đóng app và thử trên bản sao dự án trước. Nhập video rồi chọn file có số tập khác để kiểm tra cảnh báo. Hủy và xác nhận bảng cũ còn nguyên. Thử lại với file đúng, đóng và mở lại. Xem lại tên, timeline, vai, bản dịch và giọng. Thử Queue trên một đoạn ngắn, tạm dừng và tiếp tục trước khi dùng cho phim dài.

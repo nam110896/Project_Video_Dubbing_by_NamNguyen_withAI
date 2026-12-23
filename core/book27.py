@@ -143,7 +143,7 @@ def clean_options(settings):
     """Whitelist settings; never persist credentials or provider connection data."""
     defaults = dict(backend="VieNeu-TTS", voice="Minh Quân", rate=1.0, pitch=0.0,
                     price=0.0, dict="", local_model="", nano_steps=16,
-                    native_en=False,english="Piper • en_US-lessac-medium",shared=False,smart=True,worker_counts={}, sentence_pause=.18, paragraph_pause=.45, format="mp3")
+                    read_mode=0,native_en=False,english="Piper • en_US-lessac-medium",shared=False,smart=True,worker_counts={}, sentence_pause=.18, paragraph_pause=.45, format="mp3")
     clean = {k: settings.get(k, v) for k,v in defaults.items()}
     if clean["backend"] not in ("Azure", "Google"):
         clean["price"] = clean["pitch"] = 0

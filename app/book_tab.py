@@ -70,11 +70,14 @@ class Book(Page):
         self.summary=label("")
         self.shared=QCheckBox("Dùng chung giọng Việt với video • Vai A")
         self.shared.setChecked(True)
+        self.read_mode=combo(["Auto • VI + EN","Vietnamese only","English only"])
+        self.read_mode.currentIndexChanged.connect(self.changed)
+        row(self.box,label("Language"),self.read_mode)
         self.english=combo(reader.ENGLISH)
         self.shared.hide()
         row(self.box,self.summary,btn("Mở Giọng AI",lambda:m.tabs.setCurrentIndex(3)))
         m.studio.box.insertLayout(1, enrow:=QHBoxLayout())
-        for control in (label("Giọng Anh • Đọc sách"),self.english,btn("Tải giọng Anh",lambda:QDesktopServices.openUrl(QUrl("https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/medium"))),btn("Cài giọng Anh",self.install_en)):enrow.addWidget(control)
+        for control in (label("Giọng Anh • Đọc sách"),self.english,btn("Tải và cài giọng Anh",self.install_en,True)):enrow.addWidget(control)
         self.native=QCheckBox("Ưu tiên giọng Anh cho đoạn EN trong sách")
         self.native.toggled.connect(self.changed)
         m.studio.box.insertWidget(2,self.native)
@@ -174,18 +177,21 @@ class Book(Page):
             p.unlink()
             self.undo_rows.setEnabled(False)
 
-    def install_en(self):
-        import shutil
-        path,_=QFileDialog.getOpenFileName(self,"Chọn en_US-lessac-medium.onnx và để .onnx.json cùng thư mục","","*.onnx")
-        if not path:return
-        p=Path(path)
-        if p.name!="en_US-lessac-medium.onnx" or not p.with_suffix(".onnx.json").is_file():
-            raise ValueError("Cần en_US-lessac-medium.onnx và en_US-lessac-medium.onnx.json")
-        folder=book.safe_dir(DATA,"English")
-        for f in (p,p.with_suffix(".onnx.json")):
-            if f.resolve()!=(folder/f.name).resolve():shutil.copyfile(f,folder/f.name)
-        self.english.setCurrentIndex(0)
+    def install_en(self, select=True):
+        if getattr(self.m,"background30",False):
+            raise ValueError("Piper English • Giọng AI → Tải và cài giọng Anh • Retry")
+        from .english312 import EnglishVoice
+        if not EnglishVoice(self).exec():
+            return False
+        if select:
+            self.english.setCurrentIndex(0)
+        studio = self.m.studio
+        if studio.language.currentIndex() and studio.backend.currentText()=="Piper":
+            studio.lang_status.setText("Offline")
+            studio.cost.setText("Piper • English • Offline")
         self.result_note.setText("Đã cài Piper English")
+        self.m.info("Piper English • Offline • OK")
+        return True
 
     def from_editor(self):
         text="\n\n".join(r["text"] for r in self.m.editor.rows())
@@ -232,7 +238,7 @@ class Book(Page):
 
     def book_settings(self):
         return book.clean_options(dict(
-            native_en=self.native.isChecked(),shared=self.shared.isChecked(),smart=False,english=self.english.currentText(),backend=self.backend.currentText(), voice=self.voice.currentText(),
+            read_mode=self.read_mode.currentIndex(),native_en=self.native.isChecked(),shared=self.shared.isChecked(),smart=False,english=self.english.currentText(),backend=self.backend.currentText(), voice=self.voice.currentText(),
             rate=self.rate.value(), pitch=self.pitch.value(), price=self.price.value(),
             nano_steps=8 if self.nano.currentIndex()==1 else 16,
             dict=self.dictionary.toPlainText(),local_model=self.local_model.text(),
@@ -246,6 +252,11 @@ class Book(Page):
         options.update(backend=c["backend"],voice=c["voices"]["A"],rate=c["rate"],
                        pitch=c["pitch"],price=c["price"],dict=c["dict"],local_model=c["local_model"],
                        nano_steps=c.get("nano_steps",16),worker_counts=c.get("worker_counts",{}))
+        if not c.get("native_en") and self.voice.currentText().startswith(("en-","Piper • en_")):
+            options["read_mode"]=0
+        if c.get("native_en"):
+            options.update(read_mode=2,native_en=True,dict="")
+            if c["voices"]["A"] in reader.ENGLISH:options["english"]=c["voices"]["A"]
         self.restore_options(options)
         self.changed()
 
@@ -256,6 +267,7 @@ class Book(Page):
             cfg = book.clean_options(cfg)
             self.extra = cfg
             self.shared.setChecked(True)
+            self.read_mode.setCurrentIndex(cfg["read_mode"])
             self.native.setChecked(cfg["native_en"])
             self.english.setCurrentText(cfg["english"])
             self.backend.setCurrentText(cfg["backend"])
@@ -304,7 +316,7 @@ class Book(Page):
             item=self.table.item(i,1)
             r=dict(text=item.text(),pause=self.table.item(i,3).data(Qt.UserRole))
             lang=self.table.item(i,4)
-            if lang.text().upper()!="VI" or lang.data(Qt.UserRole):r["lang"]=lang.text().lower()
+            if lang.text().upper()!="VI" or lang.data(Qt.UserRole):r["lang"]=lang.text().lower().replace("vi + en","auto")
             result.append(r)
         return result
 
@@ -324,7 +336,7 @@ class Book(Page):
                     if col==3:
                         item.setData(Qt.UserRole,r["pause"])
                     self.table.setItem(i,col,item)
-                tag=QTableWidgetItem(r.get("lang","vi").upper())
+                tag=QTableWidgetItem("VI + EN" if r.get("lang")=="auto" else r.get("lang","vi").upper())
                 tag.setData(Qt.UserRole,"lang" in r)
                 self.table.setItem(i,4,tag)
                 self.color_count(i)
@@ -372,12 +384,21 @@ class Book(Page):
             "Văn bản đã đổi; cần Process Transcript" if self.table.rowCount() and
             self.split_key!=book.source_key(self.source.toPlainText()) else "Tối đa 15 chữ/đoạn"))
 
+    def route310(self,rows):
+        mode=self.read_mode.currentIndex()
+        if mode==1:return [dict(r,lang="vi") for r in rows]
+        if mode==2:
+            # Shared English role A uses the main engine (including authenticated providers).
+            shared=self.voice.currentText().startswith(("en-","Piper • en_"))
+            return [dict(r,lang="vi" if shared else "en") for r in rows]
+        return book.expand(rows)
+
     def checked_rows(self):
         if self.split_key!=book.source_key(self.source.toPlainText()):
             raise ValueError("Văn bản đã đổi. Bấm Process Transcript rồi kiểm tra các đoạn.")
         rows=self.rows()
         book.validate_segments(rows)
-        rows=book.expand(rows)
+        rows=self.route310(rows)
         if any(r.get("lang","vi") not in ("vi","en") for r in rows):raise ValueError("Ngôn ngữ cần là VI hoặc EN.")
         return pron.spoken_rows(rows,self.book_settings())
 
@@ -621,7 +642,7 @@ class Book(Page):
             (book.safe_dir(self.home,"History")/"before-edit.json").unlink(missing_ok=True)
         self.fill(rows)
         self.split_key=book.source_key(text)
-        try:pron.pending(text,self.dictionary.toPlainText(),[w for r in rows if r.get("lang")=="en" for w in pron.lookup(r["text"],self.dictionary.toPlainText())[1]])
+        try:pron.pending(text,self.dictionary.toPlainText(),[w for r in book.expand(rows) if r.get("lang")=="en" for w in pron.lookup(r["text"],self.dictionary.toPlainText())[1]])
         except (OSError,ValueError) as e:self.audit.setPlainText(str(e));self.audit.show()
         self.dirty=True
         self.save_clicked()
@@ -673,6 +694,7 @@ class Book(Page):
             self.result_note.setText("Nhập văn bản, Process Transcript, chọn giọng rồi Tạo giọng AI và xuất.")
 
     def consent(self, settings, rows):
+        if getattr(self.m,"background30",False) and self.m.cfg.get("book_consent310") and settings["backend"] not in ("Azure","Google"):return True
         if any(r.get("lang")=="en" for r in rows) and settings["english"]!=reader.ENGLISH[0]:
             if not self.m.ask("Edge TTS • Cho phép gửi các đoạn EN qua Internet?"):return False
         if all(r.get("lang")=="en" for r in rows):return True
@@ -698,12 +720,17 @@ class Book(Page):
         return secret
 
     def preflight(self,rows):
+        if self.voice.currentText()==reader.ENGLISH[0] and any(r.get("lang")!="en" for r in rows):
+            from core.reader28 import require_english
+            try:require_english()
+            except ValueError:return self.install_en(False)
         if self.english.currentIndex()!=0 or not any(r.get("lang")=="en" for r in rows):return True
         model=DATA/"English"/"en_US-lessac-medium.onnx"
         if all(p.is_file() and p.stat().st_size for p in (model,model.with_suffix(".onnx.json"))):return True
         if self.home:
             tasks,_=book.cached_tasks(self.home,[r for r in rows if r.get("lang")=="en"],self.book_settings())
             if all(book.valid(p) for p,_,o in tasks if o["voice"]==reader.ENGLISH[0]):return True
+        if self.install_en(False):return True
         if self.m.ask("Thiếu Piper English. Dùng giọng Việt đã chọn để đọc cả tiếng Anh? Phát âm có thể khác. Chọn Không để cài giọng Anh hoặc chọn Edge TTS trong Giọng AI."):
             self.english.setCurrentText(pron.FALLBACK)
             return True
@@ -758,7 +785,7 @@ class Book(Page):
             return
         self.checked_rows()
         if self.shared.isChecked() and self.resume_button.isHidden():self.copy_settings()
-        selected=book.expand([self.rows()[max(0,self.table.currentRow())]])
+        selected=self.route310([self.rows()[max(0,self.table.currentRow())]])
         if not self.preflight(pron.spoken_rows(selected,self.book_settings())):return
         self.preview_rows(selected)
 

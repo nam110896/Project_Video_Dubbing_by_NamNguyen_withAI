@@ -47,7 +47,8 @@ class Details(QDialog):
         box.addWidget(t)
         if cleaning is not None:
             t.horizontalHeader().setSectionResizeMode(7,QHeaderView.Stretch)
-            self.filter302=combo(["Tất cả","Có đề xuất","Cần duyệt"])
+            self.flagged314={id(d["group"][0]) for d in cleaning if d["flags"]}
+            self.filter302=combo(["Tất cả","Có đề xuất","Cần duyệt","Chỉ dòng gộp","Chỉ dòng xóa"])
             self.filter302.currentIndexChanged.connect(self.filter_rows)
             row(box,self.filter302,btn("Dùng gợi ý đã chọn",self.use_suggestion),btn("Giữ câu sau ở mốc đầu",lambda:self.change("duplicate")))
         row(box,btn("Gộp đã chọn",lambda:self.change("merge")),
@@ -115,7 +116,9 @@ class Details(QDialog):
         for n,i in enumerate(self.indices):
             g,b,v,changed=self.work[i]
             mode=self.filter302.currentIndex()
-            self.table.setRowHidden(n,mode==1 and not changed or mode==2 and not self.reasons.get(id(g[0]),""))
+            show=(True,changed,id(g[0]) in self.flagged314,
+                  changed and b is not None and len(g)>1,changed and b is None)
+            self.table.setRowHidden(n,not show[mode])
 
     def collect(self):
         result = self.work.copy()

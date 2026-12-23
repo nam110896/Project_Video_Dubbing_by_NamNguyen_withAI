@@ -15,14 +15,14 @@ class Google(Speech):
         except Exception:
             raise ValueError("Không đọc được thông tin xác thực Google.") from None
 
-    def voices(self):
+    def voices(self,locale="vi-VN"):
         try:
             return {
                 v.name: v.ssml_gender.name
                 for v in self.client.list_voices(
-                    request={"language_code": "vi-VN"}, timeout=25, retry=None
+                    request={"language_code": locale}, timeout=25, retry=None
                 ).voices
-                if "vi-VN" in v.language_codes
+                if locale in v.language_codes
             }
         except Exception:
             raise ValueError(
@@ -33,7 +33,7 @@ class Google(Speech):
         s = self.sdk
         result = self.client.synthesize_speech(
             input=s.SynthesisInput(text=text),
-            voice=s.VoiceSelectionParams(language_code="vi-VN", name=settings["voice"]),
+            voice=s.VoiceSelectionParams(language_code=settings["voice"][:5], name=settings["voice"]),
             audio_config=s.AudioConfig(
                 audio_encoding=s.AudioEncoding.LINEAR16,
                 speaking_rate=settings["rate"],

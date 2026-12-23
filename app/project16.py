@@ -71,7 +71,7 @@ def create(m, dest=None):
     def completed(root):
         m.load(root, created=True)
 
-    m.run(lambda j: pack.create(*args, j), completed)
+    m.run(lambda j: pack.create(*args, j), completed, preparation=True)
 
 
 def choose(m):
@@ -129,7 +129,7 @@ def load_film(root, j):
 
 
 def display(m, root):
-    m.setWindowTitle(TITLE + "  •  3.0.2" + ("  •  " + root.name if root else ""))
+    m.setWindowTitle(TITLE + "  •  3.1.4" + ("  •  " + root.name if root else ""))
     m.workspace.portable = root
     m.project_location.setText(str(root) if root else "")
     m.output.path.setReadOnly(bool(root))
@@ -154,4 +154,4 @@ def local_inputs(m, paths, done):
         return done(paths)
     if not m.ask("Sao chép tệp bổ sung vào Media để có thể tiếp tục trên máy khác?"):
         return
-    m.run(lambda j: [str(pack.import_media(root, p, j)) for p in paths], done)
+    m.run(lambda j: [str(pack.import_media(root, p, j)) for p in paths], done, preparation=True)

@@ -74,7 +74,7 @@ class Window(QMainWindow):
         self.download_ai = btn("Tải AI", lambda: open_setup(self, True))
         self.install_ai = btn("Cài AI", lambda: open_setup(self, False))
         self.generated_files = {}
-        self.setWindowTitle(TITLE + "  •  3.0.2")
+        self.setWindowTitle(TITLE + "  •  3.1.4")
         self.resize(1330, 805)
         self.setAcceptDrops(True)
         self.local_lock=None
@@ -331,6 +331,9 @@ class Window(QMainWindow):
                 self.output.quality.setCurrentIndex(data.get("quality", 0))
                 self.show_rows(data["rows"])
             self.workspace.switch(v, data, home)
+            from core.transcript310 import banner
+            self.editor.last310={}
+            banner(self,self.editor.rows())
             if root:
                 project16.display(self,root)
             if not self.workspace.flush(True):
@@ -347,7 +350,7 @@ class Window(QMainWindow):
             if local and not projects25.same(v, local[1]):
                 raise ValueError("Video nguồn đã thay đổi. Dữ liệu dự án được giữ nguyên. Mở video mới để tạo dự án khác.")
             return v
-        self.run(read_video, done, no_retry=bool(root or local))
+        self.run(read_video, done, no_retry=bool(root or local), preparation=True)
 
     def show_rows(self, rows):
         self.editor.fill(rows)
@@ -417,11 +420,12 @@ class Window(QMainWindow):
             if path:
                 self.load(path, data)
 
-    def run(self, fn, done, *, stage=None, args=None, no_retry=False, book_backend=None):
+    def run(self, fn, done, *, stage=None, args=None, no_retry=False, book_backend=None, preparation=False):
         if self.worker:
             return
-        if getattr(self,"dashboard_busy",lambda:False)() and fn.__name__!="read_video":
-            raise ValueError("FIFO đang dùng AI. Hãy tạm dừng hàng đợi trước khi chạy thủ công.")
+        if getattr(self, "dashboard_busy", lambda: False)() and not preparation:
+            self.info("FIFO đang chạy. Bạn có thể chuẩn bị dự án, thanh lọc cục bộ và chọn Add to Queue để chạy AI sau.")
+            return
         path=getattr(self,"pending_voice",None)
         if stage:
             path=process15.begin(self,stage,args or {})
@@ -512,6 +516,8 @@ class Window(QMainWindow):
             "Thời gian xử lý " + stamp(round(time.monotonic() - self.begin))[:8]
         )
         w, self.worker = self.worker, None
+        if getattr(w.job, "mix_notice", ""):
+            self.mix_notice = w.job.mix_notice
         self.retry_now.hide()
         w.deleteLater()
         if w.error and getattr(w,"no_retry",False):self.done=None
@@ -613,10 +619,11 @@ class Window(QMainWindow):
 
     def quote(self, single=False, prepared=None):
         v = self.require()
+        self.studio.ready310(interactive=not getattr(self,"background30",False))
         rows = self.editor.rows()
         if single:
             rows = [rows[self.editor.index()]]
-        validate(rows, v["duration"], self.ocr.conf.value())
+        validate(rows, v["duration"], None if getattr(self, "route301", "") == "mp4" else self.ocr.conf.value())
         cfg = self.studio.cfg()
         if prepared and prepared[0] == rows and prepared[1] == cfg:
             tasks,q = prepared[2]
@@ -640,23 +647,14 @@ class Window(QMainWindow):
         self.listen.setSource(QUrl.fromLocalFile(str(path)))
         self.listen.play()
 
-    def check_mix(self,mp4=True):
-        from core.separate import MODEL
-        if self.mixer.mode.currentIndex() not in (2,4) or (mp4 and self.output.mp4_mode.currentIndex()==1) or MODEL.is_file():return True
-        choices=["Basic • Trộn giọng với tổng âm gốc","Mở Trộn âm để nhập mô hình","Tạm dừng"]
-        if mp4:choices.insert(0,f"MP4 Nhanh • Âm gốc {self.output.quick_original_pct.value()}%")
-        choice,ok=QInputDialog.getItem(self,"Thiếu Inst HQ 3","Giữ các đoạn giọng đã lưu. Chọn cách tiếp tục",choices,0,False)
-        if not ok:return False
-        if choice.startswith("MP4"):
-            self.output.mp4_mode.setCurrentIndex(1)
-            return True
-        if choice.startswith("Basic"):
-            self.mixer.mode.setCurrentIndex(3)
-            return True
-        if choice.startswith("Mở"):self.tabs.setCurrentIndex(4)
-        return False
+    def check_mix(self, mp4=True):
+        # Optional MDX is resolved on the worker, never change stored preferences.
+        return True
 
     def generate(self, single, force=False, *, direct_mp4=False, prepared=None, auto_voice=False, delivery=None):
+        if getattr(self,"dashboard_busy",lambda:False)():
+            self.info("FIFO đang chạy. Bạn có thể chuẩn bị dự án, thanh lọc cục bộ và chọn Add to Queue để chạy AI sau.")
+            return
         if direct_mp4 and not self.check_mix():return
         rows, cfg, tasks, q = self.quote(single,prepared)
         start = time.monotonic()
@@ -686,8 +684,11 @@ class Window(QMainWindow):
 
         opts = self.timing_options(cfg)
         seconds = self.video["duration"]
+        existing_transcript = direct_mp4 and getattr(self, "route301", "") == "mp4"
 
         def action(j):
+            j.audio_language="en" if cfg.get("native_en") else "vi"
+            j.existing_transcript = existing_transcript
             if not single:
                 narration.setup(j, rows, cfg, out, name, info)
             report = j.report
@@ -725,7 +726,8 @@ class Window(QMainWindow):
                 self.status.setText("Đã lưu bản đọc • " + result[-1].name)
             if direct_mp4:
                 fitted, path, track = result
-                self.show_timing(rows, fitted)
+                if not existing_transcript:
+                    self.show_timing(rows, fitted)
                 self.output.last = path.parent
                 self.storage.complete(path, auto_voice, delivery=delivery)
             elif single:
@@ -1109,6 +1111,7 @@ class Window(QMainWindow):
         meta.update(settings=self.workspace.snapshot(), source=self.lab.raw())
 
         def action(j):
+            j.audio_language="en" if meta.get("tts",{}).get("native_en") else "vi"
             if standalone:
                 fitted, clips = narration.standalone(track,v,j), []
             elif track:
