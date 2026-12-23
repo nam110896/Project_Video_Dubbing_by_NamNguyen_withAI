@@ -23,3 +23,5 @@ Phiên làm việc bắt đầu bằng bản ZIP 3.1.4 ngoài Git. Tạo thư m�
 3.1.8 · app/import310.py tách chọn loại, chuẩn bị và áp dụng. core/transcript310.py nhận mode cố định từ UI. core/subtitle_manager.py tách vai khỏi lời trong khối SRT/TXT. Bộ dò chỉ phục vụ lời gọi cũ.
 
 Chưa phát hành · core/pool.py giới hạn tiến trình FFmpeg song song; core/health.py kiểm thành phần thiếu khi mở app.
+
+3.1.10 · snapshot314 thêm khóa group3110. Khi có khóa này, restore314 chỉ sửa chữ và bỏ nhiễu, rồi core/duplicates3110.consolidate gom nhóm một lần. Không có khóa thì chạy như 3.1.9. Điểm giống = 2*M/T của difflib trên các từ đã chuẩn NFC, chữ thường; từ 70% là ứng viên, chỉ gộp khi có thêm bằng chứng cùng lượt thoại. Editor.save_rows3110 là đường lưu chung của Tìm và thay thế và Xem trước thanh lọc: ghi được thì thêm một bước hoàn tác, ghi lỗi thì trả lại nguyên trạng. Auto và FIFO không chờ hộp thoại; dòng nghi ngờ nằm trong Cleaning/*-review.txt.

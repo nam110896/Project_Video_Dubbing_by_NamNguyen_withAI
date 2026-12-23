@@ -504,7 +504,7 @@ class Dashboard(QMainWindow):
             self.singleton = False
         self.pref = QSettings("VietDubPro", "Appearance28")
         self.en = self.pref.value("language", 0, type=int)
-        self.setWindowTitle("Video Dubber Pro   •   3.1.9")
+        self.setWindowTitle("Video Dubber Pro   •   3.1.10")
         screen = QApplication.primaryScreen().availableGeometry()
         self.resize(min(1300, screen.width() - 24), min(785, screen.height() - 50))
         self.current = self.editor = self.proc = None
@@ -521,7 +521,7 @@ class Dashboard(QMainWindow):
         body = QVBoxLayout(central)
         body.setContentsMargins(24, 20, 24, 18)
         body.setSpacing(14)
-        brand = label("Video Dubber Pro   /   3.1.9")
+        brand = label("Video Dubber Pro   /   3.1.10")
         brand.setStyleSheet("font-size:23px;font-weight:700")
         self.machine = label("")
         self.machine.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
@@ -761,10 +761,10 @@ class Dashboard(QMainWindow):
         self.progress.setValue(job["pct"] if job else 0)
         if job:
             self.setWindowTitle(
-                f"Video Dubber Pro 3.1.9   •   {ids.index(job['id'])+1}/{len(ids)}   •   {job['name']}   •   {job['pct']}%"
+                f"Video Dubber Pro 3.1.10   •   {ids.index(job['id'])+1}/{len(ids)}   •   {job['name']}   •   {job['pct']}%"
             )
         else:
-            self.setWindowTitle("Video Dubber Pro   •   3.1.9")
+            self.setWindowTitle("Video Dubber Pro   •   3.1.10")
         self.running.setText(
             (job["name"] + "   /   " + job["note"])[:175]
             if job

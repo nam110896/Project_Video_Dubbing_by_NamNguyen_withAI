@@ -5,9 +5,9 @@
 | FEAT-001 | REQ-001 | Mở MP4 rồi tua đến 90 s và so hình với thời gian | TEST NOT RUN · thủ công |
 | FEAT-002 | REQ-002 | Lưu vùng, mở lại rồi kiểm tra không có chữ ngoài vùng | TEST NOT RUN · thủ công |
 | FEAT-003 | REQ-003 | Thử hai dòng Việt và Anh rồi kiểm tra khi dòng trên đổi riêng | TEST NOT RUN · thủ công |
-| FEAT-004 | REQ-004 | tests/test_restore314.py và đối chiếu tập 12, 13 | Bộ lọc và mốc |
+| FEAT-004 | REQ-004 | tests/test_restore314.py và đối chiếu tập 12, 13 | Bộ lọc và mốc · test_cleaning3110 đạt trên Linux · phim thật chưa chạy |
 | FEAT-005 | REQ-005 | tests/test_cleaning302.py với hai nguồn, khôi phục và thử quy tắc xung đột | Luật, backup |
-| FEAT-006 | REQ-006 | Sắp theo OCR, sửa hai hàng rồi bỏ chọn một hàng, lưu và mở lại | TEST NOT RUN · thủ công |
+| FEAT-006 | REQ-006 | Sắp theo OCR, sửa hai hàng rồi bỏ chọn một hàng, lưu và mở lại | test_replace3110, test_editor317 đạt trên Linux · Windows chưa chạy |
 | FEAT-007 | REQ-007 | Nhập và xuất lại SRT, so mốc, ID và mã BO | SRT |
 | FEAT-008 | REQ-008 | tests/test_release310.py và test_release311.py, hủy khi chọn sai tập | Parser, offset |
 | FEAT-009 | REQ-009 | Ngắt giữa lô và tiếp tục, so ID, kiểm tra guard_ai | TEST NOT RUN · thủ công |

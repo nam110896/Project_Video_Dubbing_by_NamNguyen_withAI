@@ -66,3 +66,14 @@ Chưa phát hành · Bộ đệm căn tốc độ thoại theo nội dung âm th
 - Script cập nhật chép thêm `core/pool.py` và `core/health.py`; có test chặn việc bỏ sót module mới.
 - Thêm `docs/BACKLOG.md`.
 - 3.1.9: tăng số phiên bản và thêm bản cập nhật từ 3.1.8 (`packaging/build_update_319.py`); thay cho việc sửa script 3.1.8.
+
+## 3.1.10 — Thanh lọc, Tìm và thay thế, Biên tập
+
+- Thanh lọc: một lượt cửa sổ trượt 5 giây (core/duplicates3110.py) thay cho hai bước gộp cũ ở tác vụ mới. Đi qua được nhiễu đã xác nhận; dừng ở lời thoại khác, đổi vai, BO khóa và mốc khóa. Tác vụ đã lưu trước 3.1.10 giữ cách cũ (không có khóa group3110).
+- Không còn tự gộp hai câu chỉ khác một từ đều đúng chính tả (gà / gái). Các cặp này chuyển sang cần duyệt.
+- Thêm nhận biết quảng cáo và tiêu đề lặp ở nhiều cảnh. Chỉ quảng cáo lặp từ 3 cảnh mới bị bỏ; còn lại chỉ đánh dấu.
+- Xem trước: trạng thái Cần duyệt, điểm giống, khoảng thời gian, lý do, nút Tích / bỏ tích nhiều dòng.
+- Tìm và thay thế: thêm Tìm trước, Thay tất cả trong phạm vi, Xóa cụm từ; theo ID; làm mới khi dữ liệu đổi; lưu lỗi thì trả lại bảng, trạng thái và lịch sử hoàn tác.
+- Biên tập: bỏ nút Khôi phục Timeline, hộp Tất cả OCR và ô phần trăm theo yêu cầu. Bộ lọc OCR chuyển vào menu tiêu đề cột và luôn được báo cạnh số dòng.
+- Hộp thoại ở giao diện tối có nền tối. Nút Hủy tiếng Anh ghi đúng Cancel thay vì Reset.
+- Phụ thuộc: sentencepiece 0.2.1 (PYSEC-2026-1909). Pillow chưa có bản sửa CVE-2026-137940; app không gọi ImageMath nên CI bỏ qua riêng mã này, có test canh.

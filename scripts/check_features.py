@@ -19,8 +19,10 @@ def main():
             ["compileall", "-q", "app", "core", "config", "tts", "tests", "packaging", "scripts"],
             ["unittest", "-v", *SUITES],
             ["pytest", "--noconftest", "-q", "tests/test_cleaning302.py",
-             "tests/test_restore314.py", "tests/test_frames316.py", "tests/test_similarity317.py", "tests/test_import318.py", "tests/test_preservation.py", "tests/test_fit_cache.py", "tests/test_pipeline.py", "tests/test_queue_flow.py", "tests/test_desktop.py", "tests/test_baseline_ui.py", "tests/test_narration_guard.py", "tests/test_qa_subtitles.py", "tests/test_qa_tts.py", "tests/test_qa_media.py", "tests/test_qa_recovery.py", "tests/test_update_manifest.py",
+             "tests/test_restore314.py", "tests/test_frames316.py", "tests/test_similarity317.py", "tests/test_cleaning3110.py", "tests/test_dependencies.py", "tests/test_import318.py", "tests/test_preservation.py", "tests/test_fit_cache.py", "tests/test_pipeline.py", "tests/test_queue_flow.py", "tests/test_desktop.py", "tests/test_baseline_ui.py", "tests/test_narration_guard.py", "tests/test_qa_subtitles.py", "tests/test_qa_tts.py", "tests/test_qa_media.py", "tests/test_qa_recovery.py", "tests/test_update_manifest.py",
              "tests/test_book27.py::test_split", "tests/test_book27.py::test_portable", "-k", "not test_gui"],
+            # Editor window; needs conftest.py for the generated sample video.
+            ["pytest", "-q", "tests/test_editor317.py", "tests/test_import_ui318.py", "tests/test_replace3110.py"],
         ):
             subprocess.run([sys.executable, "-m", *command], cwd=ROOT, env=env, check=True)
 

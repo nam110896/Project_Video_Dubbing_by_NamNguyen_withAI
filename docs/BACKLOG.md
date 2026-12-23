@@ -13,8 +13,8 @@ Không mở lại được tài liệu audit đợt đầu, nên danh sách đư
 | B04 | Trung bình | Chế độ Low Memory không giới hạn số tiến trình FFmpeg mới | Đã sửa |
 | B05 | Trung bình | Cài MDX dở dang để lại file hỏng; ghi file lỗi để lại file tạm | Đã sửa |
 | B06 | Trung bình | Thiếu thành phần cài đặt mà không báo; chọn lại thư mục nhiều lần | Đã sửa |
-| B07 | Trung bình | `sentencepiece 0.2.0` có cảnh báo PYSEC-2026-1909 (sửa ở 0.2.1) | Chờ: cần thử dịch NMT với model thật trước khi nâng |
-| B08 | Trung bình | `pillow 13.0.0` có CVE-2026-137940 | Chờ bản sửa |
+| B07 | Trung bình | `sentencepiece 0.2.0` có cảnh báo PYSEC-2026-1909 (sửa ở 0.2.1) | Đã nâng lên 0.2.1 ở 3.1.10; máy đã cài chỉ nhận khi dùng bộ cài đầy đủ mới |
+| B08 | Trung bình | `pillow 13.0.0` có CVE-2026-137940 | Chưa có bản sửa; app không dùng ImageMath, có test canh |
 | B09 | Trung bình | Chưa chạy trên Windows, chưa thử model VieNeu/PP-OCRv5 thật, GitHub Actions chưa chạy | Cần máy Windows của Nam |
 | B10 | Trung bình | 44 file test cũ lỗi hoặc treo khi thiếu model; một số test đã lỗi thời hoặc treo ở hộp thoại | Chờ: xem `QA_REPORT.md` |
 | B11 | Trung bình | Lọc thoại báo `FileNotFoundError` khi thiếu `models/viet_rank.json` | Chờ: chỉ xảy ra khi bản cài thiếu model |

@@ -2,12 +2,14 @@
 import json
 from pathlib import Path
 
+from core.properties17 import VERSION
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_updater_ships_every_new_module():
+def test_updater_ships_every_module_added_since_3_1_8():
     old = set(json.loads((ROOT / "tests/baseline_modules.json").read_text(encoding="utf-8")))
-    script = (ROOT / "packaging/Update_3.1.9.nsi").read_text(encoding="utf-8-sig")
+    script = (ROOT / f"packaging/Update_{VERSION}.nsi").read_text(encoding="utf-8-sig")
     new = [
         path.relative_to(ROOT).as_posix()
         for folder in ("app", "core", "tts")

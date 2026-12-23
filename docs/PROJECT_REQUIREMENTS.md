@@ -53,3 +53,5 @@ REQ-004 · 3.1.6 · Với lượt đa khung mới có Thanh lọc, lọc xong tr
 3.1.7 · REQ-004, REQ-006, REQ-007, REQ-013, REQ-023. SRT hiển thị liên tục, không ghi lại ID gốc. Bảo toàn mốc khi đánh số. Gộp nhóm OCR phải hoàn tác được, gợi ý cần duyệt. Phân biệt tìm, thay một lần và thay hàng loạt.
 
 3.1.8 · REQ-007/008 · Chọn định dạng trước khi nhập hoặc dán. Tách nạp bảng khỏi sửa lời. Không dò sang loại khác khi lỗi.
+
+3.1.10 · Yêu cầu ngày 23/12/2026. REQ-004: gom câu trùng trong 5 giây kể cả khi có nhiễu xen giữa, không đủ chắc chắn thì giữ và đánh dấu duyệt. REQ-006: tìm tách khỏi thay, ô thay trống không xóa chữ, báo dòng bị bộ lọc ẩn, bỏ nút Khôi phục Timeline và hộp lọc OCR khỏi hàng công cụ.
